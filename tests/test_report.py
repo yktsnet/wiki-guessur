@@ -4,6 +4,9 @@ import json
 from wiki_guessur import config, report
 
 
+# Guarantee: The report aggregation by method and seed (mean and stdev) is consistent with the individual evaluation results.
+# Guarantee: report uses the estimated mrr_est instead of the measured mrr for rows with the LLM layer and without k_cap.
+# Guarantee: report aggregates results with k_cap separately into the sweep table.
 def test_report_aggregates_results(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path)
     rows = [

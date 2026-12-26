@@ -14,6 +14,7 @@ class _FakeResp(io.BytesIO):
         return False
 
 
+# Guarantee: When the API response contains no candidates (such as a safety block), _call returns None without raising an exception.
 def test_call_returns_none_without_candidates(monkeypatch):
     blocked = json.dumps({"promptFeedback": {"blockReason": "SAFETY"}}).encode()
     monkeypatch.setattr(llm.urllib.request, "urlopen",
@@ -21,6 +22,9 @@ def test_call_returns_none_without_candidates(monkeypatch):
     assert llm._call("m", "key", "prompt") is None
 
 
+# Guarantee: rerank_sample counts a case whose judgment is None as skipped.
+# Guarantee: rerank_sample runs to completion on cases whose judgment is None while keeping the ranking of the base scorer.
+# Guarantee: When there are only skipped cases, each estimate of rerank_sample is None.
 def test_rerank_sample_skips_when_call_returns_none(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "dummy")
     monkeypatch.setattr(llm, "_call", lambda *a, **k: None)

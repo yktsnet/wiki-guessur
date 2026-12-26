@@ -84,6 +84,6 @@ For the full decision process (including disproven hypotheses and alternatives c
 
 **Focus**: A self-contained task of mapping article titles to title-stripped bodies, sourced from Wikipedia dumps. Comparing the character differences between formula, GBDT, and the LLM re-judgment layer — not just on accuracy, but on robustness (the MRR distribution) across multiple seeds.
 
-For the contractual guarantees enforced by tests (what is promised and what isn't), see [docs/guarantees.md](docs/guarantees.md).
+For the contractual guarantees enforced by tests (what is promised and what isn't), see [docs/guarantees.md](docs/guarantees.md). The list is generated from the `Guarantee:` comments right before the tests.
 
 **Out-of-Scope**: Adding embedding/BERT-based methods. Full parameterization of the difficulty knob (only the max candidate count is implemented; a knob for the amount of removed text is deferred due to regeneration cost). Parallelization. Packaging / registry publication. Bringing in external problem definitions or data (all source material and generation is derived from Wikipedia dumps).

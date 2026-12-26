@@ -47,12 +47,14 @@ def _generate_and_hash(tmp_path, monkeypatch, run_id):
     return h.hexdigest()
 
 
+# Guarantee: generate.run generates an identical corpus (queries.jsonl and corpus.jsonl) from the same seed and the same source material, no matter how many times it runs.
 def test_same_seed_same_corpus(tmp_path, monkeypatch):
     h1 = _generate_and_hash(tmp_path, monkeypatch, "a")
     h2 = _generate_and_hash(tmp_path, monkeypatch, "b")
     assert h1 == h2
 
 
+# Guarantee: generate.run generates different corpora from different seeds (the seed works as the source of variation in the distribution).
 def test_different_seed_different_corpus(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     corpora = tmp_path / "corpora"
@@ -69,6 +71,7 @@ def test_strip_definition():
     assert generate.strip_definition("句点がない場合\n2行目") == "2行目"
 
 
+# Guarantee: When evaluate.cap_candidates cuts the number of candidates down to the cap, it keeps the remaining candidates in their original relative order (it does not move the answer to the front).
 def test_cap_candidates_preserves_order():
     from wiki_guessur.evaluate import cap_candidates
     q = {"title": "t", "answer": "c", "candidates": ["a", "b", "c", "d"]}

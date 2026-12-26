@@ -30,3 +30,11 @@ LightGBM は libomp を要求する。macOS で homebrew を使っていない�
 - `nix-shell -p uv --run "uv run pytest -q"` — シード決定性・係数フィットの回帰テスト
 - MRR数値に影響する変更（`methods/*.py`・`generate.py`・`evaluate.py`）は、変更後に `uv run wiki-guessur eval --method {対象} --seed 0` を実行し、`results/report.md` の該当値と比較する
 - LLM層（`methods/llm.py`）に触れた変更は `GEMINI_API_KEY` を設定し `--llm` 付きで1回実行し、レート制限・応答パースが壊れていないか確認する
+
+## 保証
+
+このツールが約束する振る舞いは、それを守るテストの直前に `# Guarantee: <英語の1文>` で書く。対象は契約面（CLI から観測可能な生成・評価・集計の振る舞い、README の Reproduce が約束する再現性）のみで、内部実装（`strip_definition`・`_query_rng` 等）のテストには付けない。ここに載っていない振る舞いは約束ではなく、予告なく変わりうる。保証は `docs/design-decisions.md` と同格であり、実装が食い違う場合は指摘対象である。
+
+- 保証を足す・変える・廃止する前に、英文と日本語訳を Issue の保証節に置いて user の承認を受ける
+- コメントを直したら `python3 .claude/scripts/guarantees.py list --write` で `docs/guarantees.md` を書き出し直す。手では直さない
+- commit の前に `python3 .claude/scripts/guarantees.py changed` を実行し、承認に無い既存の約束が出たら user に聞く
