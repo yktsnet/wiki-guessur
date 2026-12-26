@@ -71,7 +71,7 @@ def test_strip_definition():
     assert generate.strip_definition("句点がない場合\n2行目") == "2行目"
 
 
-# Guarantee: When evaluate.cap_candidates cuts the number of candidates down to the cap, it does not change the order of the remaining candidates (it does not move the rank of the answer).
+# Guarantee: When evaluate.cap_candidates cuts the number of candidates down to the cap, it keeps the remaining candidates in their original relative order (it does not move the answer to the front).
 def test_cap_candidates_preserves_order():
     from wiki_guessur.evaluate import cap_candidates
     q = {"title": "t", "answer": "c", "candidates": ["a", "b", "c", "d"]}

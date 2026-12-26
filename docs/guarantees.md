@@ -9,7 +9,7 @@ Behavior not listed here is not a promise and may change without notice.
 |---|---|
 | generate.run generates an identical corpus (queries.jsonl and corpus.jsonl) from the same seed and the same source material, no matter how many times it runs. | `test_same_seed_same_corpus` |
 | generate.run generates different corpora from different seeds (the seed works as the source of variation in the distribution). | `test_different_seed_different_corpus` |
-| When evaluate.cap_candidates cuts the number of candidates down to the cap, it does not change the order of the remaining candidates (it does not move the rank of the answer). | `test_cap_candidates_preserves_order` |
+| When evaluate.cap_candidates cuts the number of candidates down to the cap, it keeps the remaining candidates in their original relative order (it does not move the answer to the front). | `test_cap_candidates_preserves_order` |
 
 ## tests/test_eval_determinism.py
 
@@ -32,5 +32,5 @@ Behavior not listed here is not a promise and may change without notice.
 | Guarantee | Test |
 |---|---|
 | The report aggregation by method and seed (mean and stdev) is consistent with the individual evaluation results. | `test_report_aggregates_results` |
-| report uses the estimated mrr_est instead of the measured mrr for rows with the LLM layer. | `test_report_aggregates_results` |
+| report uses the estimated mrr_est instead of the measured mrr for rows with the LLM layer and without k_cap. | `test_report_aggregates_results` |
 | report aggregates results with k_cap separately into the sweep table. | `test_report_aggregates_results` |
