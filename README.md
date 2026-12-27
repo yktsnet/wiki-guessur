@@ -1,89 +1,89 @@
-[🇯🇵 日本語](README.md) | [🇬🇧 English](README.en.md)
+[🇬🇧 English](README.md) | [🇯🇵 日本語](README.ja.md)
 
 # wiki-guessur
 
-冒頭の定義文を消されたWikipedia記事がどの記事名に対応するかを、係数固定の数式・再学習するGBDT・LLM再判定の組み合わせで解き、コーパスを引き直しても当て続けられるかを実測するベンチマーク。
+A benchmark that recovers which Wikipedia article a stripped lead sentence belongs to, using a combination of a fixed-coefficient formula, a retrained GBDT, and LLM re-judgment — and measures whether the answer still holds up when the corpus is regenerated.
 
-LLMやRAGを「使えば解ける」で終わらせると、何が効いて解けたのかが残らない。このリポは記事名と欠損本文の対応付けという1つのタスクを、2種の基礎スコアラー（人が係数を決める数式手法、機械が係数を決める学習手法）と、その上に載せるLLM再判定層（僅差ケースだけLLMに聞く）の組み合わせ4通りで解き、手法の性格差を実測で見えるようにする実験場である。
+Saying "an LLM (or RAG) solves it" and stopping there leaves nothing behind about what actually made it work. This repo tackles a single task — mapping an article title to its title-stripped body text — with two base scorers (a formula whose coefficients a human fixed, and a learned model whose coefficients a machine fits) plus an optional LLM re-judgment layer on top (consulted only on close calls), across all four combinations, to make the character differences between these approaches measurable rather than assumed.
 
 ## Results
 
-5シード（0〜4）でのMRR平均・標準偏差。
+Mean and standard deviation of MRR across 5 seeds (0–4).
 
 | method | mean | stdev |
 |---|---|---|
-| formula（数式のみ） | 0.8383 | 0.0060 |
+| formula (formula only) | 0.8383 | 0.0060 |
 | formula+llm | 0.8528 | 0.0050 |
-| gbdt（学習のみ） | 0.8580 | 0.0065 |
+| gbdt (learned only) | 0.8580 | 0.0065 |
 | gbdt+llm | 0.8735 | 0.0058 |
-| mention-max（自明基準） | 0.7277 | 0.0053 |
+| mention-max (trivial baseline) | 0.7277 | 0.0053 |
 | mention-min | 0.3573 | 0.0096 |
 | random | 0.4716 | 0.0084 |
 
-工夫した2手法（数式・学習）は自明基準（記事名の言及回数だけで選ぶ）やランダムを明確に上回り、分布も安定している（stdev 0.006前後）。formulaとgbdtの差は0.02弱で、自動適応する学習手法がやや優位だが差は大きくない。
+Both engineered methods (formula and GBDT) clearly beat the trivial baseline (picking by mention count alone) and random, with stable distributions (stdev around 0.006). The gap between formula and GBDT is under 0.02 — the self-adapting learned method has a slight edge, but the difference is not large.
 
-LLM再判定層はseed 0〜4の全シードで一貫して底上げする（formula側+0.0145、gbdt側+0.0155）。ただしLLMの正解選択率は土台が強いほど下がる（formula僅差で80〜91%、gbdt僅差で63〜75%）。土台のスコアラーが多くの手がかりを使い切るほど、残る僅差ケースは本質的に紛らわしい問題として残るためと考えられる。詳細は[Design Decisions](#design-decisions)を参照。
+The LLM re-judgment layer lifts scores consistently across all seeds 0–4 (+0.0145 on the formula side, +0.0155 on the GBDT side). However, the LLM's own accuracy on the cases it's asked to judge drops as the base scorer gets stronger (80–91% on formula's close calls, 63–75% on GBDT's). The stronger the base scorer, the more thoroughly it has already exploited the available cues, so the close calls that remain tend to be the genuinely ambiguous ones. See [Design Decisions](#design-decisions) for details.
 
-難易度ノブ（候補数上限k）を動かした場合、formula・gbdtとも候補が増えるほど単調に劣化し、この掃引だけでは2手法の頑健さの差はあまり見えていない。
+Sweeping the difficulty knob (max candidate count k) degrades both formula and GBDT monotonically as candidates increase; this sweep alone doesn't reveal much difference in robustness between the two methods.
 
 | method | k=2 | k=4 | k=6 | k=8 | k=10 |
 |---|---|---|---|---|---|
 | formula | 0.9335 | 0.8768 | 0.8514 | 0.8414 | 0.8383 |
 | gbdt | 0.9395 | 0.8921 | 0.8696 | 0.8618 | 0.8580 |
 
-再実行するには [Reproduce](#reproduce) の `report` を参照。
+To reproduce, see `report` under [Reproduce](#reproduce).
 
 ## Method
 
-Wikipediaの記事本文から、冒頭の定義文（「〇〇とは、〜である」の一文）だけを消す。残った本文と記事名の候補群を渡し、どの候補がその本文の記事名かを当てさせる。候補には正解の記事名1つに加えて、その記事名にリンクしている別記事（言及はしているが本人ではない記事）を数件混ぜる。Wikipediaの記事は本文中で自分の名前を繰り返す一方、他記事へのリンクはアンカー表記が記事名と一致しないことが多い。定義文を消すと自己同定の手がかりは減るが、本文中の名前の出現頻度という手がかりはまだ残っている。この手がかりをどこまで使い切れるかが、4通りの手法の性格差として現れる。
+Strip the lead sentence (the "X is a ..." opening line) from a Wikipedia article's body text. Present the remaining body along with a pool of candidate titles, and have each method guess which candidate is the correct title. The candidate pool includes the correct title plus a few decoys — other articles that link to the correct title (they mention it, but aren't it). Wikipedia articles tend to repeat their own name throughout the body, while incoming links from other articles usually don't use the exact title as anchor text. Stripping the lead sentence removes one self-identification cue, but the frequency with which the name appears elsewhere in the body remains a usable signal. How fully each method exploits that remaining signal is what distinguishes the four approaches.
 
-評価はMRR（Mean Reciprocal Rank）。記事名ごとに「正解の候補が候補一覧の何位に来たか」の逆数を点数にし（1位なら1/1点、2位なら1/2点）、全記事名で平均する。検索エンジンの結果順位や推薦システムのランキング評価で使われる標準的な指標で、「1位を当てたか」だけを見るPrecision@k・Recall@k・Hit Rate@kと違い、正解が2位に沈んだケースと10位に沈んだケースを区別できる。正解に複数段階の良さがある課題ではNDCGのような重み付けが使われるが、このタスクの正解は候補群の中に1つしかなく段階を持たないため、素のMRRで足りると判断した。
+Evaluation uses MRR (Mean Reciprocal Rank). For each article, take the reciprocal of the rank at which the correct candidate appears (1/1 if ranked first, 1/2 if second, etc.) and average across all articles. This is a standard metric in search and recommendation ranking evaluation. Unlike Precision@k, Recall@k, or Hit Rate@k — which only ask "was it ranked first?" — MRR distinguishes a correct answer that landed at rank 2 from one that landed at rank 10. Tasks with graded relevance typically use a weighted metric like NDCG, but since this task's correct answer is singular within the candidate pool (no graded relevance), plain MRR is sufficient.
 
-本体の評価軸は1回のMRRではなく、コーパスをシードごとに再生成したときのMRRの分布（平均・分散）である。「一回当てられるか」ではなく「分布が変わっても当て続けられるか」を測る。
+The primary evaluation axis isn't a single MRR run but the distribution (mean and variance) of MRR across corpora regenerated per seed. The question isn't "can it get one right," but "does it keep getting it right as the distribution shifts."
 
-比較する4手法は「基礎スコアラー2種（数式 / GBDT）× LLM再判定層の有無」。タスク定義・コーパス生成規模・実装形態の全文は[docs/method.md](docs/method.md)を参照。
+The four methods compared are "2 base scorers (formula / GBDT) × with or without the LLM re-judgment layer." For the full task definition, corpus generation scale, and implementation details, see [docs/method.md](docs/method.md).
 
 ## Reproduce
 
-配布はしない。clone して uv で動かす。同じ手順・同じシード・同じダンプ版（config.tomlに固定）で同じ数字が出ることは設計しているが、それ以外の環境・用途は保証しない。
+Not distributed as a package. Clone it and run with uv. The setup is designed so that the same procedure, same seeds, and same dump version (pinned in config.toml) reproduce the same numbers; no other environment or use case is guaranteed.
 
 ```console
 $ uv sync
-$ uv run wiki-guessur fetch              # jawiki cirrussearch ダンプ取得（約8.2GB・冪等）
-$ uv run wiki-guessur generate --seed 0  # コーパス生成（シード決定的）
-$ uv run wiki-guessur eval --method formula --seed 0        # 1構成のMRR計測
-$ uv run wiki-guessur eval --method gbdt --seed 0 --llm     # LLM再判定層つき（要 GEMINI_API_KEY）
-$ uv run wiki-guessur compare --seeds 0..4   # 生成+全手法評価+集計を一括
-$ uv run wiki-guessur diagnose --seeds 0..4  # 診断統計（言及率・候補数分布・ランダム基準）
-$ uv run wiki-guessur sweep --seeds 0..4     # 難易度ノブ（候補数上限）の掃引
-$ uv run wiki-guessur report                 # 手法×シードの MRR 行列と掃引表
+$ uv run wiki-guessur fetch              # fetch jawiki cirrussearch dump (~8.2GB, idempotent)
+$ uv run wiki-guessur generate --seed 0  # generate corpus (deterministic per seed)
+$ uv run wiki-guessur eval --method formula --seed 0        # measure MRR for one configuration
+$ uv run wiki-guessur eval --method gbdt --seed 0 --llm     # with the LLM re-judgment layer (requires GEMINI_API_KEY)
+$ uv run wiki-guessur compare --seeds 0..4   # generate + evaluate all methods + aggregate, in one go
+$ uv run wiki-guessur diagnose --seeds 0..4  # diagnostic stats (mention rate, candidate count distribution, random baseline)
+$ uv run wiki-guessur sweep --seeds 0..4     # sweep the difficulty knob (max candidate count)
+$ uv run wiki-guessur report                 # MRR matrix by method × seed, plus the sweep table
 ```
 
-`fetch` は約8.2GBのダンプ取得を伴う。結果だけを読みたい場合や、既存コーパスに自分の手法を足して評価したいだけの場合はダンプは不要で、[Releases](https://github.com/yktsnet/wiki-guessur/releases/tag/corpora-20260712) に添付した生成済みコーパス（seed 0〜4）を展開すれば `eval` 以降だけで足りる。
+`fetch` involves downloading a ~8.2GB dump. If you only want to read the results, or just want to evaluate your own method against an existing corpus, you don't need the dump — extract the pre-generated corpora (seeds 0–4) attached to [Releases](https://github.com/yktsnet/wiki-guessur/releases/tag/corpora-20260712), and `eval` onward is enough.
 
 ```console
 $ curl -LO https://github.com/yktsnet/wiki-guessur/releases/download/corpora-20260712/corpora-seed-0.tar.gz
 $ tar xzf corpora-seed-0.tar.gz -C corpora/
 ```
 
-LightGBM（gbdt 手法）は libomp を要求する。macOS で homebrew を使っていない環境では、`DYLD_LIBRARY_PATH` に libomp の lib ディレクトリを渡す（Nix なら `nixpkgs#llvmPackages.openmp`）。
+LightGBM (the gbdt method) requires libomp. On macOS without homebrew, pass libomp's lib directory via `DYLD_LIBRARY_PATH` (with Nix, `nixpkgs#llvmPackages.openmp`).
 
-コードのライセンスはMIT（[LICENSE](LICENSE)）。Releasesのコーパスに含まれるWikipedia本文はCC BY-SAに基づく。出典: Wikipedia（[jawiki cirrussearch dump](https://dumps.wikimedia.org/other/cirrus_search_index/), 20260712時点）。再利用時は同ライセンスの継承と帰属表示が必要。
+Code is licensed under MIT ([LICENSE](LICENSE)). The Wikipedia body text included in the Releases corpora is under CC BY-SA. Source: Wikipedia ([jawiki cirrussearch dump](https://dumps.wikimedia.org/other/cirrus_search_index/), as of 20260712). Reuse requires attribution and license inheritance.
 
 ## Design Decisions
 
-- **素材は cirrussearch ダンプの直接パース**。本文とリンクグラフを同時に持ち、wikitextパーサ不要な唯一の候補だった。ダンプ版は `config.toml` に日付で固定し、頑健さ評価の変動要因をシードだけにする。
-- **完全一致ペナルティは反証を受けて棄却**。「ダミーは記事名を含みやすい」という当初の想定と実測は逆で、正解本文の65%が自分の記事名を含む（ダミーは35%）。数式手法は素のTF-IDF類似度単体に確定した。
-- **学習手法はLightGBMのlambdarank**。タスクは順位付けなので二値分類でなくランキング学習を使う。
-- **LLMは4つ目の手法ではなく再判定層**。基礎スコアラーの上位2候補が僅差のときだけ差し替える。効果は土台の性能に依存する構造そのものを比較対象にする。
-- **コーパスはReleasesに添付、9GBのダンプは各自取得**。利用者の大半は結果を読むか既存コーパスで評価したいだけで、それに必要なのはコーパスまでで足りる。
+- **Source is direct parsing of the cirrussearch dump.** It's the only candidate that provides both body text and the link graph without needing a wikitext parser. The dump version is pinned by date in `config.toml`, so the only variable in the robustness evaluation is the seed.
+- **The exact-match penalty was rejected after being disproven.** The initial hypothesis — "decoys are likely to contain the article title" — was contradicted by measurement: 65% of correct bodies contain their own title (vs. 35% for decoys). The formula method settled on plain TF-IDF similarity alone.
+- **The learned method is LightGBM's lambdarank.** Since the task is ranking, not binary classification, ranking learning is used rather than classification.
+- **The LLM is a re-judgment layer, not a fourth method.** It only overrides when the base scorer's top-2 candidates are close. Its effectiveness is structurally tied to the strength of the base scorer, and that dependency is itself part of what's being compared.
+- **The corpus is attached to Releases; the 9GB dump is left for each user to fetch themselves.** Most users only want to read the results or evaluate against an existing corpus, and the corpus alone is sufficient for that.
 
-判断の過程（反証した仮説・検討して落とした代替案を含む全文）は[docs/design-decisions.md](docs/design-decisions.md)を参照。
+For the full decision process (including disproven hypotheses and alternatives considered and dropped), see [docs/design-decisions.md](docs/design-decisions.md).
 
 ## Scope
 
-**Focus**: Wikipediaダンプ由来で自己完結する、記事名と欠損本文の対応付けタスク。数式・GBDT・LLM再判定層の性格差を、精度だけでなく複数シードでの頑健さ（MRRの分布）で比較する。
+**Focus**: A self-contained task of mapping article titles to title-stripped bodies, sourced from Wikipedia dumps. Comparing the character differences between formula, GBDT, and the LLM re-judgment layer — not just on accuracy, but on robustness (the MRR distribution) across multiple seeds.
 
-テストが執行する契約面の保証（何を約束し、何を約束しないか）は[docs/guarantees.md](docs/guarantees.md)（英語）を参照。この一覧は、テストの直前の `Guarantee:` コメントから書き出している。
+For the contractual guarantees enforced by tests (what is promised and what isn't), see [docs/guarantees.md](docs/guarantees.md). The list is generated from the `Guarantee:` comments right before the tests.
 
-**Out-of-Scope**: 埋め込み/BERT系手法の追加。難易度ノブの全パラメータ化（候補数上限のみ実装、除去文量ノブは再生成コストのため保留）。並列化。パッケージング・レジストリ公開。外部の問題設定・データの持ち込み（素材と生成過程はすべてWikipediaダンプ由来）。
+**Out-of-Scope**: Adding embedding/BERT-based methods. Full parameterization of the difficulty knob (only the max candidate count is implemented; a knob for the amount of removed text is deferred due to regeneration cost). Parallelization. Packaging / registry publication. Bringing in external problem definitions or data (all source material and generation is derived from Wikipedia dumps).
