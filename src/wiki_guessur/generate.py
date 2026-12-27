@@ -1,7 +1,7 @@
-"""Corpus generation. With a fixed seed, the same corpus can be regenerated deterministically.
+"""Corpus generation. The same seed always regenerates the same corpus.
 
 1. scan: extract (title, incoming_links) from the whole dump just once and cache it (independent of the seed).
-2. generate: sample queries from the population by seed, and go through the dump once more to collect
+2. generate: sample queries from the population using the seed, then read the dump once more to collect
    the answer texts and the articles that link to each query title (dummy candidates).
    Dummies are chosen by reservoir sampling per query (deterministic by seed).
 """
@@ -20,7 +20,7 @@ def _scan_path(cfg: dict) -> Path:
 
 
 def scan(cfg: dict) -> Path:
-    """Extract (title, incoming_links) of all pages. Does nothing if the cache exists."""
+    """Extract (title, incoming_links) for all pages. Does nothing if the cache exists."""
     path = _scan_path(cfg)
     if path.exists():
         return path
@@ -43,7 +43,7 @@ def _query_rng(seed: int, title: str) -> random.Random:
 
 
 def strip_definition(text: str) -> str:
-    """Remove the definition sentence at the opening (up to the first "。")."""
+    """Remove the opening definition sentence (up to the first "。")."""
     head = text[:500]
     pos = head.find("。")
     if pos == -1:
@@ -60,7 +60,7 @@ def run(cfg: dict, seed: int) -> Path:
         print(f"corpus exists: {out_dir}", file=sys.stderr)
         return out_dir
 
-    # Settle the population and sample queries
+    # Build the population and sample queries
     population = []
     with open(scan(cfg), encoding="utf-8") as f:
         for line in f:
@@ -73,7 +73,7 @@ def run(cfg: dict, seed: int) -> Path:
     qset = set(queries)
     print(f"population {len(population)}, sampled {len(queries)} queries", file=sys.stderr)
 
-    # Main pass: collect answer texts, and reservoir sampling of dummy candidates
+    # Main pass: collect answer texts and reservoir-sample dummy candidates
     answer: dict[str, dict] = {}          # query title -> doc
     reservoirs: dict[str, list[dict]] = {q: [] for q in queries}
     seen: dict[str, int] = {q: 0 for q in queries}
@@ -100,7 +100,7 @@ def run(cfg: dict, seed: int) -> Path:
                 if j < k:
                     reservoirs[t][j] = clip(doc)
 
-    # Output (queries whose text is too short or that got no dummies are dropped)
+    # Write output, dropping queries whose text is too short or that got no dummies
     out_dir.mkdir(parents=True, exist_ok=True)
     corpus: dict[str, str] = {}
     kept = dropped = 0

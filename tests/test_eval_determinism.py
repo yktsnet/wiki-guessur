@@ -1,4 +1,4 @@
-"""Determinism of evaluation: the evaluation side of "same steps, same seed, same numbers" in Reproduce.
+"""Determinism of evaluation, the evaluation half of "same steps, same seed, same numbers" in Reproduce.
 
 test_determinism.py covers the determinism of the generation side.
 """

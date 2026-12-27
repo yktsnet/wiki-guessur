@@ -1,6 +1,6 @@
-"""MRR measurement. Splits queries into train/test deterministically by seed and measures on the test side.
+"""Measure MRR. Queries are split into train/test deterministically by seed, and MRR is measured on the test side.
 
-The formula method does not use train, but for fairness between methods all of them are measured on the same test set.
+The formula method does not use train, but all methods are measured on the same test set to keep the comparison fair.
 """
 import json
 import random
@@ -37,9 +37,9 @@ def mrr(method, queries: list[dict], corpus, tfidf) -> float:
 
 
 def cap_candidates(queries: list[dict], k_cap: int) -> list[dict]:
-    """Difficulty knob: cut the number of candidates down to k_cap (the answer + the first dummies in stored order). Deterministic.
+    """Difficulty knob: cut the number of candidates down to k_cap (the answer plus the first dummies in stored order). Deterministic.
 
-    Thins while keeping the stored order (already shuffled at generation). A stable sort favors the
+    Thinning keeps the stored order (already shuffled at generation). A stable sort favors the
     first elements when scores are tied, so an implementation that moves the answer to the front inflates MRR.
     """
     capped = []
@@ -51,7 +51,7 @@ def cap_candidates(queries: list[dict], k_cap: int) -> list[dict]:
 
 
 def load_context(seed: int) -> tuple[list[dict], dict[str, str], features.TitleTfidf]:
-    """Build the corpus and TF-IDF together. Can be reused across evaluations."""
+    """Load the corpus and build TF-IDF. The result can be reused across evaluations."""
     queries, corpus = load_corpus(seed)
     print(f"seed {seed}: building tf-idf...", file=sys.stderr)
     tfidf = features.TitleTfidf([q["title"] for q in queries], corpus)

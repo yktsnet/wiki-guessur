@@ -1,7 +1,7 @@
-"""Features of title x candidate text. Shared by the formula and learning methods (standard library only).
+"""Features of a (title, candidate text) pair. Shared by the formula and learning methods (standard library only).
 
-TF-IDF takes as dimensions only "the character n-grams that appear in the query titles".
-Only those dimensions affect the similarity, so no n-gram dictionary of the whole corpus is held.
+The only TF-IDF dimensions are the character n-grams that appear in the query titles.
+No others affect the similarity, so no n-gram dictionary of the whole corpus is kept.
 """
 import math
 from collections import Counter
@@ -18,7 +18,7 @@ def char_ngrams(s: str) -> Counter:
 
 
 class TitleTfidf:
-    """Count DF, limited to the n-grams of the query titles, over all documents of the corpus."""
+    """DF over all corpus documents, counted only for the n-grams of the query titles."""
 
     def __init__(self, titles: list[str], corpus: dict[str, str]):
         self.vocab: set[str] = set()

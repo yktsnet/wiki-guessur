@@ -1,7 +1,7 @@
-"""Diagnostic statistics of a corpus. Checks the premise of the benchmark (the twist between mention and identity) by measurement.
+"""Diagnostic statistics of a corpus. Measures whether the premise of the benchmark (the twist between mention and identity) holds.
 
-- Appearance rate of the title: compares answer texts and dummy texts by the share that contain the title as is and the mean count.
-  If the dummy side is higher, the twist "the more a document mentions the name, the less likely it is the answer" really exists.
+- Title mention rate: compares answer and dummy texts by the share that contain the title verbatim and by the mean count.
+  If dummies score higher, the twist "the more a document mentions the name, the less likely it is the answer" really exists.
 - Distribution of the number of candidates k: needed to interpret MRR (the smaller k is, the easier it is to guess).
 - Random baseline MRR: the expected value under uniform random ranking, E[1/rank] = H(k)/k, averaged over queries.
 """

@@ -1,7 +1,7 @@
 """Registry of the base scorers. Each method has fit / score.
 
 - fit(train_queries, corpus, tfidf): used only by learning methods. The formula method ignores it.
-- score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}: the higher, the more likely the answer.
+- score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}: a higher score means more likely to be the answer.
 """
 
 

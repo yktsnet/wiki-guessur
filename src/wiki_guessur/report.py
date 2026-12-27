@@ -11,14 +11,14 @@ def run() -> None:
     if not path.exists():
         print("no results yet; run `wiki-guessur eval` first")
         return
-    latest: dict[tuple, float] = {}  # for the same (method, seed), the last run is used
+    latest: dict[tuple, float] = {}  # keep the last run for each (method, seed)
     sweep: dict[tuple, dict[int, float]] = defaultdict(dict)  # (method, k_cap) -> seed -> mrr
     for line in open(path, encoding="utf-8"):
         r = json.loads(line)
         if "k_cap" in r:
             sweep[(r["method"], r["k_cap"])][r["seed"]] = r["mrr"]
         else:
-            # With the LLM layer, use the estimated MRR (mrr_est)
+            # Rows with the LLM layer use the estimated MRR (mrr_est)
             latest[(r["method"], r["seed"])] = r.get("mrr_est", r["mrr"])
 
     by_method: dict[str, dict[int, float]] = defaultdict(dict)

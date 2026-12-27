@@ -1,4 +1,4 @@
-"""Consistency of the method x seed aggregation of report with the individual evaluation results."""
+"""The method x seed aggregation in report agrees with the individual evaluation results."""
 import json
 
 from wiki_guessur import config, report

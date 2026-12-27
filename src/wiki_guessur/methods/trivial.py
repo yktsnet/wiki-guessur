@@ -1,9 +1,9 @@
 """Trivial baselines.
 
-- Random: uniform random order (deterministic by seed). An anchor for the lower bound of the numbers.
+- Random: uniform random order (deterministic by seed). Anchors the low end of the numbers.
 - MentionMin: chooses the candidate with the fewest exact matches of the title. A direct test of the
   twist hypothesis "the more a document mentions the name, the less likely it is the answer"; if this
-  beats random, the twist really exists and the exact-match penalty of formula has grounds.
+  beats random, the twist is real and formula's exact-match penalty is justified.
 """
 import hashlib
 
@@ -27,7 +27,7 @@ class MentionMin:
 
 
 class MentionMax:
-    """The opposite of MentionMin. A direct test of "the answer says its own name more", shown by the diagnostic statistics."""
+    """The opposite of MentionMin. Directly tests the diagnostic finding that the answer says its own name more."""
 
     def fit(self, train_queries, corpus, tfidf):
         pass
