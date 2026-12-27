@@ -1,4 +1,4 @@
-"""根幹保証: 同一シード・同一素材からは、何度生成しても同一のコーパスが出る。"""
+"""Determinism of generation: the same seed and source material always give the same corpus."""
 import bz2
 import hashlib
 import json
@@ -10,7 +10,7 @@ from wiki_guessur import config, generate
 
 
 def _write_synthetic_dump(dump_dir):
-    """30ページの小さなダンプ。後半のページが前半のページへリンクする。"""
+    """A small dump of 30 pages. Later pages link to earlier pages."""
     dump_dir.mkdir(parents=True)
     lines = []
     for i in range(30):
@@ -76,7 +76,7 @@ def test_cap_candidates_preserves_order():
     from wiki_guessur.evaluate import cap_candidates
     q = {"title": "t", "answer": "c", "candidates": ["a", "b", "c", "d"]}
     capped = cap_candidates([q], k_cap=3)[0]
-    assert capped["candidates"] == ["a", "b", "c"]  # 正解cの位置を動かさない
+    assert capped["candidates"] == ["a", "b", "c"]  # the position of the answer c is not moved
 
 
 def test_query_rng_is_stable():

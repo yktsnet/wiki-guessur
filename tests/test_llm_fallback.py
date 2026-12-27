@@ -1,5 +1,5 @@
-"""保証: LLM再判定層は candidates を含まない応答（セーフティブロック等）でも
-クラッシュせず、判定をスキップして基礎スコアラーの順位を維持する。"""
+"""The LLM re-judgment layer on responses without candidates (such as a safety block):
+it does not crash, skips the judgment and keeps the ranking of the base scorer."""
 import io
 import json
 
@@ -32,7 +32,7 @@ def test_rerank_sample_skips_when_call_returns_none(monkeypatch):
     queries = [{"title": f"q{i}", "answer": "a", "candidates": ["a", "b", "c"]}
                for i in range(3)]
     corpus = {"a": "本文a", "b": "本文b", "c": "本文c"}
-    scores_fn = lambda q: {"a": 1.0, "b": 0.99, "c": 0.0}  # top2僅差 → 全件close
+    scores_fn = lambda q: {"a": 1.0, "b": 0.99, "c": 0.0}  # top 2 are a close call, so all cases are close
     cfg_llm = {"model": "m", "gap_threshold": 0.5, "text_chars": 100,
                "sample_rate": 1.0, "rpm": 60000}
 

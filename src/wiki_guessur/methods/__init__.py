@@ -1,7 +1,7 @@
-"""基礎スコアラーのレジストリ。各手法は fit / score を持つ。
+"""Registry of the base scorers. Each method has fit / score.
 
-- fit(train_queries, corpus, tfidf): 学習手法だけが使う。数式手法は無視する。
-- score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}: 高いほど正解らしい。
+- fit(train_queries, corpus, tfidf): used only by learning methods. The formula method ignores it.
+- score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}: the higher, the more likely the answer.
 """
 
 

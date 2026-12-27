@@ -1,4 +1,4 @@
-"""ダンプの取得。取得済みシャードはスキップする（冪等）。"""
+"""Fetching of the dump. Shards already fetched are skipped (idempotent)."""
 import sys
 import urllib.request
 from pathlib import Path

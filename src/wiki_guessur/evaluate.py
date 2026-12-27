@@ -1,6 +1,6 @@
-"""MRR 計測。クエリをシード決定的に train/test に割り、test 側で測る。
+"""MRR measurement. Splits queries into train/test deterministically by seed and measures on the test side.
 
-数式手法は train を使わないが、手法間の公平のため全手法を同じ test 集合で測る。
+The formula method does not use train, but for fairness between methods all of them are measured on the same test set.
 """
 import json
 import random
@@ -37,10 +37,10 @@ def mrr(method, queries: list[dict], corpus, tfidf) -> float:
 
 
 def cap_candidates(queries: list[dict], k_cap: int) -> list[dict]:
-    """難易度ノブ: 候補数を k_cap に切り詰める（正解＋保存順の先頭ダミー）。決定的。
+    """Difficulty knob: cut the number of candidates down to k_cap (the answer + the first dummies in stored order). Deterministic.
 
-    保存順（生成時にシャッフル済み）を保って間引く。並べ替えると、スコア同点時に
-    安定ソートが先頭要素を優遇するため、正解を先頭へ移す実装は MRR を水増しする。
+    Thins while keeping the stored order (already shuffled at generation). A stable sort favors the
+    first elements when scores are tied, so an implementation that moves the answer to the front inflates MRR.
     """
     capped = []
     for q in queries:
@@ -51,7 +51,7 @@ def cap_candidates(queries: list[dict], k_cap: int) -> list[dict]:
 
 
 def load_context(seed: int) -> tuple[list[dict], dict[str, str], features.TitleTfidf]:
-    """コーパスと TF-IDF をまとめて構築する。複数評価で使い回せる。"""
+    """Build the corpus and TF-IDF together. Can be reused across evaluations."""
     queries, corpus = load_corpus(seed)
     print(f"seed {seed}: building tf-idf...", file=sys.stderr)
     tfidf = features.TitleTfidf([q["title"] for q in queries], corpus)

@@ -1,9 +1,9 @@
-"""コーパス生成。シードを固定すれば決定的に同じコーパスを再生成できる。
+"""Corpus generation. With a fixed seed, the same corpus can be regenerated deterministically.
 
-1. scan: ダンプ全体から (title, incoming_links) を1回だけ抽出してキャッシュする（シード非依存）。
-2. generate: 母集団からシード付きでクエリをサンプリングし、ダンプをもう1周して
-   正解本文と、そのクエリ記事名にリンクしている記事（ダミー候補）を集める。
-   ダミーはクエリごとの reservoir sampling（シード決定的）で選ぶ。
+1. scan: extract (title, incoming_links) from the whole dump just once and cache it (independent of the seed).
+2. generate: sample queries from the population by seed, and go through the dump once more to collect
+   the answer texts and the articles that link to each query title (dummy candidates).
+   Dummies are chosen by reservoir sampling per query (deterministic by seed).
 """
 import hashlib
 import json
@@ -20,7 +20,7 @@ def _scan_path(cfg: dict) -> Path:
 
 
 def scan(cfg: dict) -> Path:
-    """全ページの (title, incoming_links) を抽出。キャッシュがあれば何もしない。"""
+    """Extract (title, incoming_links) of all pages. Does nothing if the cache exists."""
     path = _scan_path(cfg)
     if path.exists():
         return path
@@ -43,7 +43,7 @@ def _query_rng(seed: int, title: str) -> random.Random:
 
 
 def strip_definition(text: str) -> str:
-    """冒頭の定義文（最初の「。」まで）を除去する。"""
+    """Remove the definition sentence at the opening (up to the first "。")."""
     head = text[:500]
     pos = head.find("。")
     if pos == -1:
@@ -60,7 +60,7 @@ def run(cfg: dict, seed: int) -> Path:
         print(f"corpus exists: {out_dir}", file=sys.stderr)
         return out_dir
 
-    # 母集団の確定とクエリのサンプリング
+    # Settle the population and sample queries
     population = []
     with open(scan(cfg), encoding="utf-8") as f:
         for line in f:
@@ -73,7 +73,7 @@ def run(cfg: dict, seed: int) -> Path:
     qset = set(queries)
     print(f"population {len(population)}, sampled {len(queries)} queries", file=sys.stderr)
 
-    # 本パス: 正解本文の収集と、ダミー候補の reservoir sampling
+    # Main pass: collect answer texts, and reservoir sampling of dummy candidates
     answer: dict[str, dict] = {}          # query title -> doc
     reservoirs: dict[str, list[dict]] = {q: [] for q in queries}
     seen: dict[str, int] = {q: 0 for q in queries}
@@ -100,7 +100,7 @@ def run(cfg: dict, seed: int) -> Path:
                 if j < k:
                     reservoirs[t][j] = clip(doc)
 
-    # 出力（本文が短すぎる・ダミーが取れなかったクエリは落とす）
+    # Output (queries whose text is too short or that got no dummies are dropped)
     out_dir.mkdir(parents=True, exist_ok=True)
     corpus: dict[str, str] = {}
     kept = dropped = 0

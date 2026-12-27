@@ -1,67 +1,67 @@
 # Design Decisions
 
-[README](../README.md) の Design Decisions に対する全文。判断の過程ごと残す。
+The full text behind Design Decisions in the [README](../README.md). It keeps the process of each decision as well.
 
-## 素材: cirrussearch ダンプの直接パース
+## Source material: parsing the cirrussearch dump directly
 
-採ったのは Wikimedia の cirrus_search_index ダンプ（jawiki、14シャード bz2・約8.2GB）を直接読む方式。
+The method adopted is to read Wikimedia's cirrus_search_index dump (jawiki, 14 shards of bz2, about 8.2GB) directly.
 
-検討した代替は3つ。Hugging Face の前処理済み jawiki データセット群は本文抽出の手間が省けるが、リンク情報を持たない。wikipedia-utils は被リンク「数」までは取れるがリンクグラフそのものは作れない。Wikipedia API で必要分だけ取る方式は軽いが、生きた Wikipedia は日々変わるため、同じシードでも取得時期で中身がずれる。
+Three alternatives were considered. The preprocessed jawiki datasets on Hugging Face save the work of extracting the body text, but have no link information. wikipedia-utils provides the "number" of incoming links, but the link graph itself cannot be built from it. Fetching only what is needed through the Wikipedia API is light, but the live Wikipedia changes daily, so even with the same seed the content shifts with the time of fetching.
 
-このタスクはダミー候補を「クエリ記事にリンクしている記事」から採る。クエリはシードごとに全記事の母集団から引き直すので、どの記事の言及者が必要になるかは選ぶまで分からない。全記事の発リンクと本文を一度に含み、wikitext パーサも不要な cirrussearch ダンプが、要件をひとつのファイル群で満たす唯一の選択だった。
+This task takes dummy candidates from "articles that link to the query article". Queries are redrawn for each seed from the population of all articles, so which articles' mentioners will be needed is unknown until they are chosen. The cirrussearch dump, which contains the outgoing links and body text of all articles at once and needs no wikitext parser, was the only choice that met the requirements with a single set of files.
 
-なお旧 `other/cirrussearch/` は 2026年1月に廃止されており、後継の `other/cirrus_search_index/`（週次・シャード分割）を使う。
+The old `other/cirrussearch/` was discontinued in January 2026, so its successor `other/cirrus_search_index/` (weekly, split into shards) is used.
 
-## 版の固定: 変動要因はシードだけにする
+## Fixing the version: the seed is the only source of variation
 
-ダンプの版は一度選んだら `config.toml` に日付で固定する（20260712）。頑健さ評価の本体は「シードを変えてコーパスを引き直したときの MRR の分布」であり、素材側まで動くと、観測された揺れがサンプリング由来か素材由来か切り分けられなくなる。
+Once chosen, the version of the dump is fixed by date in `config.toml` (20260712). The core of the robustness evaluation is "the distribution of MRR when the corpus is redrawn with different seeds". If the source material moved too, it would be impossible to tell whether an observed fluctuation comes from the sampling or from the material.
 
-## 配布の3層構造: 利用者に 9GB を要求しない
+## Three layers of distribution: do not require 9GB of users
 
-リポに置くのはコードと結果だけ。生成済みコーパス（1シード数十MB）は Releases に添付し、9GB のダンプは Wikimedia から各自取得とする。
+Only the code and the results are in the repo. The generated corpora (tens of MB per seed) are attached to Releases, and the 9GB dump is to be fetched by each person from Wikimedia.
 
-利用者の大半は結果を読むか、自分の手法を足して既存コーパスで評価したい人であり、それに必要なのはコーパスまでで足りる。ダンプが要るのは生成工程を自分でやり直したい人だけで、その経路も `fetch` / `generate` として残す。Wikipedia 本文の再配布は CC BY-SA の帰属表示と同ライセンス継承で成立する。
+Most users want either to read the results or to add their own method and evaluate it on the existing corpora, and for that the corpora are enough. Only people who want to redo the generation step themselves need the dump, and that path is kept as `fetch` / `generate`. Redistributing the Wikipedia text is possible under CC BY-SA with attribution and the same license.
 
-ダンプは生成が終われば消してよい一時素材であり、キャッシュ扱い（gitignore）にしている。
+The dump is temporary material that may be deleted once generation is finished, and is treated as a cache (gitignore).
 
-## 評価器の中の TF-IDF: 次元をクエリ記事名の n-gram に限定する
+## TF-IDF inside the evaluator: limit the dimensions to the n-grams of the query titles
 
-文字 n-gram TF-IDF のコサイン類似度は、コーパス全体の n-gram 辞書を作ると数千万次元になり、標準ライブラリ縛りの数式手法には重すぎる。類似度計算に寄与するのは記事名側に現れる n-gram だけなので、DF の集計をその語彙（5,000記事名で数万 n-gram）に限定した。計算結果は等価のまま、辞書がメモリに収まる。
+For the cosine similarity of character n-gram TF-IDF, building an n-gram dictionary of the whole corpus gives tens of millions of dimensions, too heavy for a formula method restricted to the standard library. Only the n-grams that appear on the title side contribute to the similarity, so the DF count was limited to that vocabulary (tens of thousands of n-grams for 5,000 titles). The result of the calculation stays equivalent, and the dictionary fits in memory.
 
-## 完全一致ペナルティの棄却（仮説の反証）
+## Rejecting the exact-match penalty (the hypothesis was refuted)
 
-当初は「ダミーは正解記事にリンクして言及する側なので記事名を含みやすく、定義文を失った正解は名乗れない」というねじれを想定し、完全一致をペナルティにする設計だった。診断統計がこれを反証した。実測では正解本文の65%が自分の記事名を含み（平均4回。Wikipedia 記事は本文中で自分の名前を繰り返す）、ダミーは35%（平均0.5回。リンクのアンカー表記はパイプや活用で記事名と一致しないことが多い）。ねじれは逆向きで、「名前を最も呼ぶ文書こそ正解」がこのコーパスの実態だった。
+The original design assumed a twist, "dummies are on the side that links to and mentions the answer article, so they tend to contain the title, while the answer, having lost its definition sentence, cannot name itself", and made an exact match a penalty. The diagnostic statistics refuted this. By measurement, 65% of the answer texts contain their own title (4 times on average; a Wikipedia article repeats its own name in the body), against 35% of the dummies (0.5 times on average; the anchor text of a link often does not match the title because of pipes and inflection). The twist ran the other way, and the reality of this corpus was that "the document that says the name most is the answer".
 
-初回生成（seed 0 の train 分割）での係数グリッドフィットでも、ペナルティ・ボーナスどちらの向きでも MRR が下がり、最良は補正なしだった。言及回数の情報は記事名の文字 n-gram 類似度が既に内包しており、補正項は二重計上の雑音になる。数式手法は「記事名の文字 n-gram TF-IDF コサイン類似度」単体で確定し、以後係数は固定する（分布変化への弱さをそのまま観測する縛り）。
+In the grid fit of the coefficients on the first generation (the train split of seed 0) too, MRR fell in both directions, penalty and bonus, and the best was no correction. The information in the number of mentions is already contained in the character n-gram similarity of the title, and a correction term becomes noise from double counting. The formula method was settled as "character n-gram TF-IDF cosine similarity of the title" alone, and the coefficients are fixed from then on (a constraint for observing its weakness to distribution shift as is).
 
-仮説が外れた過程ごと残すのは、診断統計を先に取る手順の価値の実例だから。ベンチマークの前提は主張する前に測る。
+The process of the hypothesis failing is kept because it is a real example of the value of taking diagnostic statistics first. Measure the premise of a benchmark before asserting it.
 
-## 生成の決定性: クエリ単位のシード派生 RNG と reservoir sampling
+## Determinism of generation: a seed-derived RNG per query and reservoir sampling
 
-ダミー候補の選択は、ダンプを1周しながらクエリごとの reservoir sampling で行う。乱数はグローバルな RNG を共有せず、`hash(seed, クエリ記事名, ...)` から都度導出する。これで（1）ダンプの読み順が固定なら出力が完全に決定的、（2）全候補を貯めてから選ぶ方式で起きるメモリ爆発（最悪で数十万文書分の本文）を回避、の両方が成立する。
+Dummy candidates are chosen by reservoir sampling per query while going through the dump once. Random numbers do not share a global RNG but are derived each time from `hash(seed, query title, ...)`. This achieves both (1) fully deterministic output as long as the reading order of the dump is fixed, and (2) avoiding the memory explosion that occurs when all candidates are stored before choosing (at worst, the text of hundreds of thousands of documents).
 
-## 学習手法: LightGBM の lambdarank
+## Learning method: lambdarank of LightGBM
 
-タスクは候補の順位付けなので、二値分類ではなくランキング学習（lambdarank）を使う。GBDT 系で lambdarank を持ち、再生成のたびの再学習が数秒で終わる LightGBM を選んだ。scikit-learn の GBDT は依存が軽いがランキング目的関数がない。自前実装は依存ゼロにできるが、本題は手法の比較であって GBDT の再発明ではない。
+The task is to rank candidates, so it uses learning to rank (lambdarank) rather than binary classification. LightGBM was chosen because, among the GBDT family, it has lambdarank and the retraining at each regeneration finishes in a few seconds. The GBDT of scikit-learn has light dependencies but no ranking objective. A custom implementation could have zero dependencies, but the subject is the comparison of methods, not reinventing GBDT.
 
-## 評価の公平性: 全手法を同じ test 分割で測る
+## Fairness of evaluation: measure all methods on the same test split
 
-数式手法は学習しないので全クエリで測れるが、学習手法と数字を並べるため、シード決定的な train/test 分割の test 側だけで全手法を測る。手法間の差にデータの差が混入しない。
+The formula method does not learn, so it could be measured on all queries, but to line its numbers up with those of the learning method, all methods are measured only on the test side of a seed-deterministic train/test split. No difference in data gets mixed into the difference between methods.
 
-## 難易度ノブは評価時のサブサンプルで実装する
+## Implement the difficulty knob by subsampling at evaluation time
 
-候補数ノブ（k 上限）は、コーパスを作り直すのではなく、既存コーパスの候補列を評価時に間引く形にした。ダンプの再走（1回35分）なしで掃引でき、同じ文書集合の上で k だけが変わるので比較も純粋になる。間引きでは候補の保存順を保つ。正解を先頭へ移す実装は、スコア同点時に安定ソートが先頭を優遇して MRR を水増しする（実測で+0.005 の偏りが出た）。この検算には「k=10 は実質無制限なので本表と一致するはず」という恒等式が使え、テストにも残した。除去文量ノブ（冒頭以外の除去範囲を変える）は再生成が必要なため保留している。
+The candidate count knob (upper limit of k) takes the form of thinning the candidate list of the existing corpus at evaluation time, instead of rebuilding the corpus. It can be swept without another pass over the dump (35 minutes each), and since only k changes on the same set of documents, the comparison is also purer. The thinning keeps the stored order of the candidates. An implementation that moves the answer to the front inflates MRR, because a stable sort favors the front when scores are tied (a bias of +0.005 was measured). The identity "k=10 is effectively unlimited, so it should match the main table" can be used to check this, and it was kept in the tests as well. The knob for the amount of removed text (changing the range removed beyond the opening) is on hold because it needs regeneration.
 
-## LLM 層の閾値・サンプリングは測ってから決める
+## Decide the threshold and sampling of the LLM layer after measuring
 
-僅差閾値は事前に決めず、seed 0 の実測（スコア差分布と帯別正答率）から決めた。正規化スコア差 0.1 未満で test の9〜12%・当該帯の正答率42%と、「ほぼ差が付いていない帯」だけを切り出せる。無料枠（15 RPM / 500 RPD）の制約から対象の 1/10 をシード決定的にサンプリングし、サンプル実測と全体外挿の推定を分けて記録する。A/B の提示順もシード決定的に反転し、LLM の位置バイアスを均す。API キーは環境変数のみ、リポには書かない。
+The close-call threshold was not decided in advance but from measurement on seed 0 (the distribution of score differences and the accuracy by band). A normalized score difference below 0.1 cuts out only "the band with almost no difference": 9–12% of test, with an accuracy of 42% in that band. Because of the limits of the free tier (15 RPM / 500 RPD), 1/10 of the targets are sampled deterministically by seed, and the measurement on the sample and the estimate extrapolated to the whole are recorded separately. The presentation order of A/B is also flipped deterministically by seed to even out the position bias of the LLM. The API key is only in an environment variable and is not written in the repo.
 
-seed 0〜4 の5シード実測でも、この閾値・サンプリング設計は再現した。LLM層はformula側で平均+0.0145、gbdt側で平均+0.0155とどちらのシードでも底上げし、LLM正解選択率は formula 僅差で80〜91%、gbdt 僅差で63〜75%と、土台が強いほど下がる傾向が一貫して出た。土台のスコアラーが多くの手がかりを使い切るほど、残る僅差ケースは本質的に紛らわしい問題として残るためと考えられる。
+This design of threshold and sampling was also reproduced in measurements on the 5 seeds 0–4. The LLM layer raised every seed, by +0.0145 on average on the formula side and +0.0155 on average on the gbdt side. The rate at which the LLM picked the answer was 80–91% on formula close calls and 63–75% on gbdt close calls, consistently showing a tendency to fall as the base gets stronger. This is thought to be because the more clues the base scorer uses up, the more the remaining close calls are inherently confusing problems.
 
-## LLM は手法ではなく層
+## The LLM is a layer, not a method
 
-LLM を独立した4つ目の手法にせず、基礎スコアラーの上位2候補が僅差のときだけ差し替える再判定層とした。どのケースが僅差かを決めるのは下のスコアラーなので、LLM 層の効果は土台の性能に依存する。この依存関係自体を「数式+LLM / 学習+LLM」の比較で観測対象にする。全件を LLM に流す構成は、コストの次元が変わって比較にならないため置かない。
+The LLM was made not an independent fourth method but a re-judgment layer that replaces the order only when the top 2 candidates of the base scorer are a close call. The scorer below decides which cases are close calls, so the effect of the LLM layer depends on the performance of its base. This dependence itself is made a target of observation through the comparison of "formula+LLM / learning+LLM". A configuration that sends all cases to the LLM is not included, because its cost is of another order and it would not be a comparison.
 
-## 配布形態: clone 参照型
+## Form of distribution: clone and refer
 
-PyPI 等のレジストリには出さない。これは再利用されるライブラリではなく実験とその結果が本体のリポであり、動かしたい人は clone して `uv run` すれば足りる。
+It is not published to registries such as PyPI. This is not a library to be reused but a repo whose substance is the experiment and its results, and anyone who wants to run it only needs to clone it and use `uv run`.

@@ -1,23 +1,23 @@
-"""数式手法。人が係数を決め、以後固定する（再生成に対して再調整しない縛り）。
+"""Formula method. A person decides the coefficients, and they are fixed from then on (no retuning for regenerations).
 
-当初の設計では完全一致ペナルティと長さ補正を置いていたが、初回生成（seed 0 の
-train 分割）でのグリッドフィットの結果、両補正とも MRR を下げることが分かり、
-係数 0 で固定した。診断統計の示すとおりこのコーパスでは正解本文ほど自分の
-記事名を呼び、その情報は記事名の文字 n-gram 類似度が既に内包しているため、
-補正項は二重計上の雑音にしかならない。結果として本手法は
-「記事名の文字 n-gram TF-IDF コサイン類似度」単体である。
+The original design had an exact-match penalty and a length correction, but the grid fit on the
+first generation (the train split of seed 0) showed that both corrections lower MRR, so they were
+fixed at coefficient 0. As the diagnostic statistics show, in this corpus the answer text is the one
+that says its own title more, and the character n-gram similarity of the title already contains that
+information, so a correction term is only noise from double counting. As a result, this method is
+the "character n-gram TF-IDF cosine similarity of the title" alone.
 """
 from .. import features
 
 W_SIM = 1.0
-W_MENTION = 0.0      # フィットの結果 0（ペナルティもボーナスも害）
-W_LEN = 0.0          # 同上
+W_MENTION = 0.0      # 0 as a result of the fit (both a penalty and a bonus do harm)
+W_LEN = 0.0          # same as above
 LEN_PIVOT = 7.6
 
 
 class Formula:
     def fit(self, train_queries, corpus, tfidf):
-        pass  # 係数は固定。学習しない
+        pass  # the coefficients are fixed; no learning
 
     def score(self, title, candidate_ids, corpus, tfidf):
         out = {}

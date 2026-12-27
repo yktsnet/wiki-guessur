@@ -1,9 +1,9 @@
-"""コーパスの診断統計。ベンチマークの前提（言及と同一性のねじれ）を実測で確かめる。
+"""Diagnostic statistics of a corpus. Checks the premise of the benchmark (the twist between mention and identity) by measurement.
 
-- 記事名の出現率: 正解本文とダミー本文で、記事名をそのまま含む割合と平均回数を比べる。
-  ダミー側が高ければ「名前に言及する文書ほど正解ではない」ねじれが実在する。
-- 候補数kの分布: MRR の解釈に必要（kが小さいほど当てやすい）。
-- ランダム基準MRR: 一様ランダムに順位付けした場合の期待値 E[1/rank] = H(k)/k をクエリ平均。
+- Appearance rate of the title: compares answer texts and dummy texts by the share that contain the title as is and the mean count.
+  If the dummy side is higher, the twist "the more a document mentions the name, the less likely it is the answer" really exists.
+- Distribution of the number of candidates k: needed to interpret MRR (the smaller k is, the easier it is to guess).
+- Random baseline MRR: the expected value under uniform random ranking, E[1/rank] = H(k)/k, averaged over queries.
 """
 import json
 import statistics

@@ -1,9 +1,9 @@
-"""自明な基準線。
+"""Trivial baselines.
 
-- Random: 一様ランダム順（シード決定的）。数字の下限の錨。
-- MentionMin: 記事名の完全一致が最も少ない候補を選ぶ。ねじれ仮説
-  「言及する文書ほど正解ではない」の直接テストで、これがランダムに勝つなら
-  ねじれは実在し、formula の完全一致ペナルティに根拠があることになる。
+- Random: uniform random order (deterministic by seed). An anchor for the lower bound of the numbers.
+- MentionMin: chooses the candidate with the fewest exact matches of the title. A direct test of the
+  twist hypothesis "the more a document mentions the name, the less likely it is the answer"; if this
+  beats random, the twist really exists and the exact-match penalty of formula has grounds.
 """
 import hashlib
 
@@ -27,7 +27,7 @@ class MentionMin:
 
 
 class MentionMax:
-    """MentionMin の逆。診断統計が示した「正解ほど自分の名前を呼ぶ」の直接テスト。"""
+    """The opposite of MentionMin. A direct test of "the answer says its own name more", shown by the diagnostic statistics."""
 
     def fit(self, train_queries, corpus, tfidf):
         pass

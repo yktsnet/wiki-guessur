@@ -4,7 +4,7 @@ from . import config
 
 
 def _seeds(spec: str) -> list[int]:
-    """"0..9" または "0,3,5" 形式。"""
+    """Accept the form "0..9" or "0,3,5"."""
     if ".." in spec:
         a, b = spec.split("..")
         return list(range(int(a), int(b) + 1))
@@ -15,32 +15,32 @@ def main() -> None:
     p = argparse.ArgumentParser(prog="wiki-guessur")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("fetch", help="Wikipediaダンプを取得（冪等）")
+    sub.add_parser("fetch", help="fetch the Wikipedia dump (idempotent)")
 
-    g = sub.add_parser("generate", help="コーパスをシード決定的に生成")
+    g = sub.add_parser("generate", help="generate a corpus, deterministic by seed")
     g.add_argument("--seed", type=int, required=True)
 
     METHODS = ["formula", "gbdt", "random", "mention-min", "mention-max"]
 
-    e = sub.add_parser("eval", help="1構成×1シードのMRR計測")
+    e = sub.add_parser("eval", help="measure MRR for one configuration and one seed")
     e.add_argument("--method", choices=METHODS, required=True)
     e.add_argument("--seed", type=int, required=True)
-    e.add_argument("--k-cap", type=int, help="難易度ノブ: 候補数の上限")
-    e.add_argument("--llm", action="store_true", help="LLM再判定層を載せる（要 GEMINI_API_KEY）")
+    e.add_argument("--k-cap", type=int, help="difficulty knob: upper limit of the number of candidates")
+    e.add_argument("--llm", action="store_true", help="add the LLM re-judgment layer (needs GEMINI_API_KEY)")
 
-    c = sub.add_parser("compare", help="構成×シード群を一括実行")
-    c.add_argument("--seeds", type=_seeds, required=True, help='例: "0..4" or "0,2,5"')
+    c = sub.add_parser("compare", help="run all configurations and seeds in one go")
+    c.add_argument("--seeds", type=_seeds, required=True, help='e.g. "0..4" or "0,2,5"')
     c.add_argument("--methods", default="formula,gbdt,random,mention-min,mention-max")
 
-    d = sub.add_parser("diagnose", help="コーパスの診断統計（言及率・候補数分布・ランダム基準）")
+    d = sub.add_parser("diagnose", help="diagnostic statistics of a corpus (mention rate, candidate count distribution, random baseline)")
     d.add_argument("--seeds", type=_seeds, required=True)
 
-    w = sub.add_parser("sweep", help="難易度ノブ（候補数上限）を掃引して評価")
+    w = sub.add_parser("sweep", help="evaluate while sweeping the difficulty knob (candidate count limit)")
     w.add_argument("--seeds", type=_seeds, required=True)
     w.add_argument("--methods", default="formula,gbdt")
-    w.add_argument("--caps", type=_seeds, default=[2, 4, 6, 8, 10], help='例: "2,4,6,8,10"')
+    w.add_argument("--caps", type=_seeds, default=[2, 4, 6, 8, 10], help='e.g. "2,4,6,8,10"')
 
-    sub.add_parser("report", help="results.jsonl を集計して行列を出力")
+    sub.add_parser("report", help="aggregate results.jsonl and print the matrix")
 
     args = p.parse_args()
     cfg = config.load()

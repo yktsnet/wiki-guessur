@@ -16,6 +16,6 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# 生成物（再生成可能・容量が大きい）
+# Generated files (can be regenerated, large)
 cache/
 corpora/
