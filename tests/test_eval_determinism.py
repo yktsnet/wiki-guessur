@@ -1,7 +1,6 @@
-"""保証: eval は同一コーパス・同一手法に対して、何度実行しても同じ MRR を返す。
+"""Determinism of evaluation: the evaluation side of "same steps, same seed, same numbers" in Reproduce.
 
-Reproduce の「同じ手順・同じシードで同じ数字」の評価側。生成側の決定性は
-test_determinism.py が保証する。
+test_determinism.py covers the determinism of the generation side.
 """
 from wiki_guessur import config, evaluate, generate
 

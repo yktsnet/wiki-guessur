@@ -1,7 +1,7 @@
-"""記事名×候補本文の特徴量。数式手法と学習手法で共用する（標準ライブラリのみ）。
+"""Features of title x candidate text. Shared by the formula and learning methods (standard library only).
 
-TF-IDF は「クエリ記事名に現れる文字 n-gram」だけを次元に取る。
-類似度計算に効くのはその次元だけなので、コーパス全体の n-gram 辞書は持たない。
+TF-IDF takes as dimensions only "the character n-grams that appear in the query titles".
+Only those dimensions affect the similarity, so no n-gram dictionary of the whole corpus is held.
 """
 import math
 from collections import Counter
@@ -18,7 +18,7 @@ def char_ngrams(s: str) -> Counter:
 
 
 class TitleTfidf:
-    """クエリ記事名群の n-gram に限定した DF を、コーパス全文書から数える。"""
+    """Count DF, limited to the n-grams of the query titles, over all documents of the corpus."""
 
     def __init__(self, titles: list[str], corpus: dict[str, str]):
         self.vocab: set[str] = set()
@@ -32,7 +32,7 @@ class TitleTfidf:
         self.idf = {g: math.log((n_docs + 1) / (df[g] + 1)) + 1 for g in self.vocab}
 
     def similarity(self, title: str, text: str) -> float:
-        """title の n-gram 次元に限定したコサイン類似度。"""
+        """Cosine similarity limited to the n-gram dimensions of title."""
         tv = char_ngrams(title)
         dv = char_ngrams(text)
         num = t_norm = d_norm = 0.0

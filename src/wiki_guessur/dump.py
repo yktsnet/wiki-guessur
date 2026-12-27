@@ -1,4 +1,4 @@
-"""cirrussearch ダンプ（ES bulk 形式）の読み出し。"""
+"""Reading of the cirrussearch dump (ES bulk format)."""
 import bz2
 import json
 import sys
@@ -11,7 +11,7 @@ def shard_paths(dump_dir: Path) -> list[Path]:
 
 
 def iter_docs(dump_dir: Path, progress: bool = True) -> Iterator[dict]:
-    """本文ページ（namespace 0）だけを順に返す。順序はファイル名順×行順で決定的。"""
+    """Yield only content pages (namespace 0) in order. The order is deterministic: by file name, then by line."""
     paths = shard_paths(dump_dir)
     if not paths:
         raise FileNotFoundError(f"no dump shards in {dump_dir}; run `wiki-guessur fetch` first")
@@ -21,7 +21,7 @@ def iter_docs(dump_dir: Path, progress: bool = True) -> Iterator[dict]:
         with bz2.open(path, "rt", encoding="utf-8") as f:
             for line in f:
                 doc = json.loads(line)
-                if "page_id" not in doc:  # {"index": ...} のアクション行
+                if "page_id" not in doc:  # action line {"index": ...}
                     continue
                 if doc.get("namespace") != 0:
                     continue
@@ -29,5 +29,5 @@ def iter_docs(dump_dir: Path, progress: bool = True) -> Iterator[dict]:
 
 
 def normalize_title(t: str) -> str:
-    """outgoing_link はアンダースコア区切りのことがあるので title 表記に揃える。"""
+    """outgoing_link may be separated by underscores, so align it with the title notation."""
     return t.replace("_", " ")

@@ -1,4 +1,4 @@
-"""学習手法。再生成のたびに train 分割で LightGBM (lambdarank) を再学習する。"""
+"""Learning method. Retrains LightGBM (lambdarank) on the train split at every regeneration."""
 import numpy as np
 
 from .. import features

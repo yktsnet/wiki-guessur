@@ -1,4 +1,4 @@
-# 素材は一度固定したら変えない。頑健さ評価の変動要因はシードのみ。
+# Once fixed, the source material never changes. The seed is the only source of variation in the robustness evaluation.
 [dump]
 date = "20260712"
 base_url = "https://dumps.wikimedia.org/other/cirrus_search_index"
@@ -8,7 +8,7 @@ shards = 14
 [generate]
 num_queries = 5000
 min_incoming_links = 5
-max_dummies = 9        # 候補数k = ダミー数+1 で 2〜10
+max_dummies = 9        # number of candidates k = dummies + 1, so 2-10
 max_doc_chars = 4000
 min_doc_chars = 200
 
@@ -17,7 +17,7 @@ train_ratio = 0.5
 
 [llm]
 model = "gemini-3.1-flash-lite"
-gap_threshold = 0.1    # 上位2候補の正規化スコア差がこれ未満なら僅差ケース
+gap_threshold = 0.1    # a close call if the normalized score difference of the top 2 candidates is below this
 sample_rate = 0.1
 text_chars = 1200
-rpm = 12               # 無料枠15RPMに対する安全側ペース
+rpm = 12               # a safe pace against the 15 RPM free tier

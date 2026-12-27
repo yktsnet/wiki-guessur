@@ -1,4 +1,4 @@
-"""results.jsonl を集計して手法×シードの行列と分布（平均・分散）を出す。"""
+"""Aggregate results.jsonl into a method x seed matrix and its distribution (mean and variance)."""
 import json
 import statistics
 from collections import defaultdict
@@ -11,14 +11,14 @@ def run() -> None:
     if not path.exists():
         print("no results yet; run `wiki-guessur eval` first")
         return
-    latest: dict[tuple, float] = {}  # 同じ (method, seed) は最後の実行を採用
+    latest: dict[tuple, float] = {}  # for the same (method, seed), the last run is used
     sweep: dict[tuple, dict[int, float]] = defaultdict(dict)  # (method, k_cap) -> seed -> mrr
     for line in open(path, encoding="utf-8"):
         r = json.loads(line)
         if "k_cap" in r:
             sweep[(r["method"], r["k_cap"])][r["seed"]] = r["mrr"]
         else:
-            # LLM層つきは推定MRR（mrr_est）を採用する
+            # With the LLM layer, use the estimated MRR (mrr_est)
             latest[(r["method"], r["seed"])] = r.get("mrr_est", r["mrr"])
 
     by_method: dict[str, dict[int, float]] = defaultdict(dict)

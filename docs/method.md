@@ -1,60 +1,60 @@
 # Method
 
-[README](../README.md) の要約に対する全文。タスク定義とコーパス生成規模の詳細。
+The full text behind the summary in the [README](../README.md). Details of the task definition and the scale of corpus generation.
 
-## タスク定義
+## Task definition
 
-- **素材**: Wikipediaダンプ（CC BY-SA）から自前生成する。記事名と本文のペアを取り、本文から自己同定の手がかり（冒頭の定義文）を除去する。
-- **当てるもの**: 記事名1つと候補本文k件を与え、対応する本文を順位付けする。ダミー候補は、その記事名に言及している別記事（リンクグラフの被リンクから採取）を混ぜる。これにより「名前に言及する文書ほど正解ではない」という言及と同一性のねじれが自然に生じる想定だったが、実測ではねじれは逆向きだった（詳細は [design-decisions.md](design-decisions.md) の「完全一致ペナルティの棄却」）。
-- **評価**: 1回の生成に対しては MRR。本体の評価軸はシードを変えて再生成したコーパス群での MRR の分布（平均・分散）。「一回当てられるか」ではなく「分布が変わっても当て続けられるか、再適応に何が要るか」を測る。
+- **Source material**: generated in-house from a Wikipedia dump (CC BY-SA). Pairs of title and body text are taken, and the clue to self-identification (the definition sentence at the opening) is removed from the body.
+- **What to guess**: given one title and k candidate texts, rank the text that corresponds to it. The dummy candidates mixed in are other articles that mention the title (taken from the incoming links in the link graph). This was expected to give rise naturally to a twist between mention and identity, "the more a document mentions the name, the less likely it is the answer", but by measurement the twist ran the other way (for details, see "Rejecting the exact-match penalty" in [design-decisions.md](design-decisions.md)).
+- **Evaluation**: MRR for a single generation. The main evaluation axis is the distribution (mean and variance) of MRR over a group of corpora regenerated with different seeds. It measures not "whether it can guess once" but "whether it keeps guessing right when the distribution changes, and what readaptation needs".
 
-## コーパスの生成規模
+## Scale of corpus generation
 
-1シードあたりの規模。
+The scale per seed.
 
-- **クエリ（記事名）**: 5,000件。
-- **候補数k**: 2〜10件（被リンク数に応じて自然変動、平均8件程度）。
-- **コーパス全体**: 記事約25,000〜30,000本（クエリの正解本文＋ダミー本文の和集合）。
+- **Queries (titles)**: 5,000.
+- **Number of candidates k**: 2–10 (varies naturally with the number of incoming links, about 8 on average).
+- **Whole corpus**: about 25,000–30,000 articles (the union of the answer texts of the queries and the dummy texts).
 
-根拠は3つ。IDF統計が安定する（数万本あれば文字n-gramの文書頻度が十分滑らかになる）、学習手法の訓練データとして足りる（クエリを train/test に割っても数千件ずつ残る）、再生成が軽い（1シード分の生成と全手法の評価がローカルで数分に収まる）。生成手順は、日本語版ダンプから被リンクが一定数以上ある記事を母集団とし、シード付き乱数でクエリをサンプリングする。被リンク条件を課すのは、ダミー候補が採取できない記事を最初から除くため。
+There are three grounds. The IDF statistics are stable (with tens of thousands of articles, the document frequency of character n-grams is smooth enough); it is enough as training data for the learning method (splitting the queries into train/test still leaves thousands on each side); and regeneration is light (generating one seed and evaluating all methods fits in a few minutes locally). The generation procedure takes as the population the articles in the Japanese dump that have at least a certain number of incoming links, and samples queries with seeded random numbers. The incoming link condition is imposed to exclude from the start articles for which no dummy candidates can be taken.
 
-## 比較の構造（2段階）
+## Structure of the comparison (2 stages)
 
-比較は「基礎スコアラー2種 × LLM再判定層の有無」の2軸で行う。LLM再判定は独立した手法ではなく、基礎スコアラーの上に載る層である（どのケースが僅差かを決めるのは下のスコアラー）。
+The comparison is made on 2 axes, "2 kinds of base scorer × with or without the LLM re-judgment layer". LLM re-judgment is not an independent method but a layer on top of a base scorer (the scorer below decides which cases are close calls).
 
-**1段目: 基礎スコアラー（全件を順位付けする）**
+**Stage 1: base scorers (rank all cases)**
 
-1. **数式手法（人が係数を決める）**: 文字n-gram TF-IDFコサイン類似度。標準ライブラリのみ。係数は初回生成で手動フィットし、以後固定する（再調整しない縛りで、分布変化への弱さをそのまま観測する）。
-2. **学習手法（機械が係数を決める）**: 完全一致有無・類似度・出現位置・密度・文書長などを特徴量化し、再生成のたびに train 分割で GBDT（LightGBM lambdarank）を再学習する。自動適応の代表。
+1. **Formula method (a person decides the coefficients)**: character n-gram TF-IDF cosine similarity. Standard library only. The coefficients are fitted by hand on the first generation and fixed from then on (under the constraint of no retuning, its weakness to distribution shift is observed as is).
+2. **Learning method (a machine decides the coefficients)**: turns the presence of an exact match, similarity, position of appearance, density, document length and so on into features, and retrains a GBDT (LightGBM lambdarank) on the train split at every regeneration. The representative of automatic adaptation.
 
-**2段目: LLM再判定層（僅差ケースだけを差し替える）**
+**Stage 2: LLM re-judgment layer (replaces only close calls)**
 
-各スコアラーの上位2候補のスコア差が閾値未満のケースを判定対象とする。ただしAPIの無料枠の制約から、対象全件には回さず、対象の1/10程度をシード付きでサンプリングしてLLM判定し、そのサンプルでの正答率の改善から全対象へ適用した場合のMRRの伸びを推定値として報告する（サンプル件数を明記し、実測と推定を区別する）。
+The cases to judge are those where the score difference between the top 2 candidates of each scorer is below the threshold. However, because of the limits of the API's free tier, it is not run on all of them: about 1/10 are sampled by seed and judged by the LLM, and from the improvement in accuracy on that sample, the gain in MRR if it were applied to all targets is reported as an estimate (the sample size is stated, and measurement and estimate are distinguished).
 
-これにより比較は「数式のみ / 数式+LLM / 学習のみ / 学習+LLM」の4通りになり、LLM層の上乗せ効果が下のスコアラーの強さにどう依存するかも観測できる。
+This makes the comparison 4-way, "formula only / formula+LLM / learning only / learning+LLM", and it can also be observed how the added effect of the LLM layer depends on the strength of the scorer below.
 
-## 実装形態（CLI）
+## Form of implementation (CLI)
 
-Python 製の CLI ツール。配布はせず、clone して `uv run wiki-guessur <subcommand>` で動かす参照型。パイプラインの各段をサブコマンドに対応させ、段の間はすべてファイルで受け渡す。あるサブコマンドの出力ファイルさえあれば、前段を再実行せずに後段だけ回せる。
+A CLI tool made in Python. It is not distributed; it is of the refer-by-clone type, run with `uv run wiki-guessur <subcommand>` after cloning. Each stage of the pipeline corresponds to a subcommand, and everything between the stages is passed through files. As long as the output files of a subcommand exist, only the later stages can be run without rerunning the earlier ones.
 
-- `fetch` — Wikipedia ダンプの取得。キャッシュディレクトリに保存し、取得済みなら何もしない。
-- `generate --seed N` — コーパス生成。`corpora/seed-N/` に決定的に出力する。
-- `eval --method {formula,gbdt} [--llm] --seed N` — 1構成×1シードの MRR 計測。
-- `compare --seeds 0..N` — 構成×シードの MRR 行列を集計する。主要成果物。
-- `diagnose --seeds 0..N` — 診断統計（言及率・候補数分布・ランダム基準）。
-- `sweep --seeds 0..N` — 難易度ノブ（候補数上限）の掃引。
-- `report` — 分布集計（平均・分散・シード内訳）を Markdown / CSV に書き出す。
+- `fetch` — fetches the Wikipedia dump. Saves it in the cache directory, and does nothing if it has already been fetched.
+- `generate --seed N` — corpus generation. Outputs deterministically to `corpora/seed-N/`.
+- `eval --method {formula,gbdt} [--llm] --seed N` — measures MRR for 1 configuration × 1 seed.
+- `compare --seeds 0..N` — aggregates the MRR matrix of configuration × seed. The main deliverable.
+- `diagnose --seeds 0..N` — diagnostic statistics (mention rate, distribution of the number of candidates, random baseline).
+- `sweep --seeds 0..N` — sweeps the difficulty knob (upper limit of the number of candidates).
+- `report` — writes the aggregated distribution (mean, variance, breakdown by seed) to Markdown / CSV.
 
-コーパスは1シードあたり2ファイルに分ける。
+The corpus is split into 2 files per seed.
 
-- `queries.jsonl` — 1行1クエリ。記事名・候補文書ID群・正解文書ID。
-- `corpus.jsonl` — 1行1文書。文書IDと定義文除去済み本文。
+- `queries.jsonl` — 1 query per line. Title, candidate document IDs, answer document ID.
+- `corpus.jsonl` — 1 document per line. Document ID and the body text with the definition sentence removed.
 
-手法は `src/wiki_guessur/methods/` 配下に1ファイル1手法で置き、`eval` が `--method` 名で解決する。各手法は「クエリと候補群を受け取り順位を返す rank 関数」だけを公開する。
+Methods are placed under `src/wiki_guessur/methods/`, one method per file, and `eval` resolves them by the `--method` name. Each method exposes only "a rank function that takes a query and its candidates and returns the ranking".
 
-依存は、数式手法が標準ライブラリのみ（タスク定義上の縛り）、学習手法は LightGBM（lambdarank 目的関数を使う。縛りの対象外）、LLM 層は Gemini API クライアントとする。
+As for dependencies, the formula method uses only the standard library (a constraint of the task definition), the learning method uses LightGBM (for the lambdarank objective; outside the constraint), and the LLM layer uses a Gemini API client.
 
-## 制約
+## Constraints
 
-- 素材と生成過程はすべてWikipediaダンプ由来で自己完結させる。外部の問題設定・データを持ち込まない。
-- LLM利用箇所はAPI前提で設計し、レート制限下でも部分適用で成立する構造にする（チャンク分割・フォールバック）。
+- The source material and the generation process are all self-contained, derived from the Wikipedia dump. No external problem setting or data is brought in.
+- The parts that use an LLM are designed on the premise of an API, with a structure that works by partial application even under rate limits (chunk splitting, fallback).

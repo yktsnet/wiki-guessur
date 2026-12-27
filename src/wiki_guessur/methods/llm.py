@@ -1,10 +1,10 @@
-"""LLM再判定層。基礎スコアラーの上位2候補が僅差のケースだけを LLM に聞く。
+"""LLM re-judgment layer. Asks the LLM only about cases where the top 2 candidates of the base scorer are a close call.
 
-無料枠（15 RPM / 500 RPD）の制約から、僅差ケース全件ではなく 1/10 を
-シード決定的にサンプリングして判定し、全対象へ適用した場合の MRR の伸びを
-推定値として報告する（実測と推定を区別する。PLAN「比較の構造」参照）。
+Because of the limits of the free tier (15 RPM / 500 RPD), it judges not all close calls but 1/10 of
+them, sampled deterministically by seed, and reports the gain in MRR if applied to all targets as an
+estimate (measurement and estimate are distinguished; see "Structure of the comparison" in docs/method.md).
 
-API キーは環境変数 GEMINI_API_KEY から読む。リポには書かない。
+The API key is read from the environment variable GEMINI_API_KEY. It is not written in the repo.
 """
 import json
 import os
@@ -52,7 +52,7 @@ def _call(model: str, api_key: str, prompt: str, retries: int = 3) -> str:
 
 
 def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
-    """僅差ケースを抽出し、サンプリングして LLM 判定。実測デルタと全体推定を返す。
+    """Extract close calls, sample them and judge with the LLM. Returns the measured delta and the overall estimate.
 
     scores_fn(query) -> {cid: score}
     """
@@ -60,7 +60,7 @@ def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
 
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
-        raise SystemExit("GEMINI_API_KEY が未設定")
+        raise SystemExit("GEMINI_API_KEY is not set")
     model = cfg_llm["model"]
     th = cfg_llm["gap_threshold"]
     chars = cfg_llm["text_chars"]
@@ -84,7 +84,7 @@ def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
     skipped = 0
     for i, (q, ranked) in enumerate(sampled):
         top1, top2 = ranked[0], ranked[1]
-        # A/B の割当もシード決定的に反転し、位置バイアスを均す
+        # Flip the A/B assignment deterministically by seed too, to even out position bias
         flip = _query_rng(seed, f"ab:{q['title']}").random() < 0.5
         a, b = (top2, top1) if flip else (top1, top2)
         ans = _call(model, api_key, PROMPT.format(
@@ -114,6 +114,6 @@ def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
         "n_skipped": skipped,
         "llm_picked_answer_rate": round(picked_answer / n, 4) if n else None,
         "mrr_delta_sampled": round(delta / n, 4) if n else None,
-        # サンプル平均デルタを僅差ケース全体に外挿し、test 全体の MRR 換算にする
+        # Extrapolate the mean delta of the sample to all close calls and convert it to MRR over the whole test set
         "mrr_gain_est": round((delta / n) * len(close) / len(test), 4) if n else None,
     }

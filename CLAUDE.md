@@ -1,82 +1,82 @@
 # CLAUDE.md
 
-## コマンド
+## Commands
 
 ```console
-$ uv sync                                          # 依存インストール
-$ uv run wiki-guessur fetch                        # jawiki cirrussearch ダンプ取得（約8.2GB・冪等）
-$ uv run wiki-guessur generate --seed 0            # コーパス生成（シード決定的）
+$ uv sync                                          # install dependencies
+$ uv run wiki-guessur fetch                        # fetch the jawiki cirrussearch dump (about 8.2GB, idempotent)
+$ uv run wiki-guessur generate --seed 0            # generate a corpus (deterministic by seed)
 $ uv run wiki-guessur eval --method formula --seed 0
-$ uv run wiki-guessur eval --method gbdt --seed 0 --llm   # 要 GEMINI_API_KEY
-$ uv run wiki-guessur compare --seeds 0..4         # 生成+全手法評価+集計を一括
+$ uv run wiki-guessur eval --method gbdt --seed 0 --llm   # needs GEMINI_API_KEY
+$ uv run wiki-guessur compare --seeds 0..4         # generate + evaluate all methods + aggregate in one go
 $ uv run wiki-guessur diagnose --seeds 0..4
 $ uv run wiki-guessur sweep --seeds 0..4
 $ uv run wiki-guessur report
 ```
 
-LightGBM は libomp を要求する。macOS で homebrew を使っていない環境では、`DYLD_LIBRARY_PATH` に libomp の lib ディレクトリを渡す（Nix なら `nix-shell -p llvmPackages.openmp` して `nix-build '<nixpkgs>' -A llvmPackages.openmp --no-out-link` の `/lib`）。`uv` 自体も Nix 経由なら `nix-shell -p uv --run "uv run ..."`。
+LightGBM requires libomp. In an environment that does not use homebrew on macOS, pass the lib directory of libomp in `DYLD_LIBRARY_PATH` (with Nix, `nix-shell -p llvmPackages.openmp` and then `/lib` of `nix-build '<nixpkgs>' -A llvmPackages.openmp --no-out-link`). If `uv` itself also comes through Nix, use `nix-shell -p uv --run "uv run ..."`.
 
-## アーキテクチャの要点
+## Architecture essentials
 
-- 唯一の設定ソースは `config.toml`（ダンプ版・生成パラメータ・LLM設定）。ダンプの版は変えない。頑健さ評価の変動要因はシードだけに絞る。
-- 手法は `src/wiki_guessur/methods/` に1手法1ファイルで実装し、`fit` / `score` の2メソッドだけを公開する（詳細は「規約」）。
+- The only source of configuration is `config.toml` (dump version, generation parameters, LLM settings). Do not change the dump version. The seed is the only source of variation in the robustness evaluation.
+- Methods are implemented in `src/wiki_guessur/methods/`, one file per method, and expose only the 2 methods `fit` / `score` (details in "Conventions").
 
-## データフロー
+## Data flow
 
 ```
 cirrussearch dump (cache/dump/{date}/)
         │  dump.iter_docs
         ▼
-scan (cache/scan-{date}.jsonl)         ← generate.py: (title, incoming_links) のみ、シード非依存
-        │  母集団の確定
+scan (cache/scan-{date}.jsonl)         ← generate.py: only (title, incoming_links), independent of the seed
+        │  settles the population
         ▼
-generate --seed N                      ← ダンプをもう1周し、正解本文とダミー候補(reservoir sampling)を収集
+generate --seed N                      ← goes through the dump once more, collecting answer texts and dummy candidates (reservoir sampling)
         ▼
 corpora/seed-N/{queries,corpus}.jsonl
         │
         ▼
 eval --method {formula,gbdt,...} [--llm] --seed N
-        │  methods.get(method) で rank 関数を解決 → train/test 分割 → MRR計測 → (--llm時) 僅差ケースを再判定
+        │  resolve the rank function with methods.get(method) → train/test split → measure MRR → (with --llm) re-judge close calls
         ▼
-results/results.jsonl (1行1構成×シード)
+results/results.jsonl (1 line per configuration × seed)
         │
         ▼
-report                                  → results/report.md（README Resultsの元データ）
+report                                  → results/report.md (source data of Results in the README)
 ```
 
-`compare` は generate → eval（全構成×全シード）→ report を一括で回す。`diagnose` と `sweep` は corpora/ を読むだけで、ダンプへは戻らない。
+`compare` runs generate → eval (all configurations × all seeds) → report in one go. `diagnose` and `sweep` only read corpora/ and do not go back to the dump.
 
-## 規約
+## Conventions
 
-### 手法の実装
+### Implementing a method
 
-- 各手法は `src/wiki_guessur/methods/` に1ファイル1手法で置き、`methods/__init__.py` の `get(name)` で名前解決する。
-- 手法は `fit(train_queries, corpus, tfidf)` と `score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}` の2メソッドだけを公開する（スコアは高いほど正解らしい）。学習しない手法（formula・random・mention-*）は `fit` を何もせず通す。
-- 数式手法の係数（`formula.py` の `W_*`）は初回生成でグリッドフィットした値に固定し、以後コードでは調整しない。調整する場合は係数を変えるのではなく、フィット根拠をdocstringに残した上で変える。
+- Place each method in `src/wiki_guessur/methods/`, one method per file, and resolve its name with `get(name)` in `methods/__init__.py`.
+- A method exposes only the 2 methods `fit(train_queries, corpus, tfidf)` and `score(title, candidate_ids, corpus, tfidf) -> {doc_id: score}` (the higher the score, the more likely the answer). Methods that do not learn (formula, random, mention-*) pass through `fit` doing nothing.
+- The coefficients of the formula method (`W_*` in `formula.py`) are fixed at the values grid-fitted on the first generation, and are not tuned in the code afterwards. To adjust them, do not just change the coefficients; leave the grounds of the fit in the docstring and then change them.
 
-### 決定性
+### Determinism
 
-- 乱数はグローバルな RNG を共有しない。`generate.py` の `_query_rng(seed, key)` のように `hash(seed, キー)` から都度導出する。新しい乱択処理を足すときもこのパターンに従う。
-- シードが同じなら出力が完全に決定的であることが頑健さ評価の前提。乱数の使い方を変える変更は決定性テスト（`tests/test_determinism.py`）で確認する。
+- Random numbers do not share a global RNG. Derive them each time from `hash(seed, key)`, like `_query_rng(seed, key)` in `generate.py`. Follow this pattern when adding new randomized processing too.
+- Fully deterministic output for the same seed is the premise of the robustness evaluation. Check changes to how random numbers are used with the determinism test (`tests/test_determinism.py`).
 
-### コード内コメント
+### Comments in code
 
-- 「何をしているか」ではなく、判断の理由（なぜこの実装か・何を試して捨てたか）を書く。`formula.py` の係数固定の経緯や、`generate.py` の reservoir sampling の理由がその型。
+- Write not "what it does" but the reason for the decision (why this implementation, what was tried and dropped). The background of the fixed coefficients in `formula.py` and the reason for reservoir sampling in `generate.py` are the model.
 
-### 特徴量
+### Features
 
-- 手法間で共有する特徴量抽出は `features.py` に置く。手法固有の重み付けは各 `methods/*.py` 側に置く。
+- Put feature extraction shared between methods in `features.py`. Put weighting specific to a method in its `methods/*.py`.
 
 ## 検証手段
 
-- `nix-shell -p uv --run "uv run pytest -q"` — シード決定性・係数フィットの回帰テスト
-- MRR数値に影響する変更（`methods/*.py`・`generate.py`・`evaluate.py`）は、変更後に `uv run wiki-guessur eval --method {対象} --seed 0` を実行し、`results/report.md` の該当値と比較する
-- LLM層（`methods/llm.py`）に触れた変更は `GEMINI_API_KEY` を設定し `--llm` 付きで1回実行し、レート制限・応答パースが壊れていないか確認する
+- `nix-shell -p uv --run "uv run pytest -q"` — regression tests for seed determinism and the coefficient fit
+- For changes that affect the MRR numbers (`methods/*.py`, `generate.py`, `evaluate.py`), run `uv run wiki-guessur eval --method {target} --seed 0` after the change and compare with the corresponding value in `results/report.md`
+- For changes that touch the LLM layer (`methods/llm.py`), set `GEMINI_API_KEY`, run once with `--llm`, and check that rate limiting and response parsing are not broken
 
-## 保証
+## Guarantees
 
-このツールが約束する振る舞いは、それを守るテストの直前に `# Guarantee: <英語の1文>` で書く。対象は契約面（CLI から観測可能な生成・評価・集計の振る舞い、README の Reproduce が約束する再現性）のみで、内部実装（`strip_definition`・`_query_rng` 等）のテストには付けない。ここに載っていない振る舞いは約束ではなく、予告なく変わりうる。保証は `docs/design-decisions.md` と同格であり、実装が食い違う場合は指摘対象である。
+The behavior this tool promises is written as `# Guarantee: <one English sentence>` right before the test that holds it. Only the contract surface is covered (the behavior of generation, evaluation and aggregation observable from the CLI, and the reproducibility promised by Reproduce in the README); do not attach guarantees to tests of the internal implementation (`strip_definition`, `_query_rng`, etc.). Behavior not listed here is not a promise and may change without notice. Guarantees rank equal to `docs/design-decisions.md`, and a mismatch with the implementation is something to point out.
 
-- 保証を足す・変える・廃止する前に、英文と日本語訳を Issue の保証節に置いて user の承認を受ける
-- コメントを直したら `python3 .claude/scripts/guarantees.py list --write` で `docs/guarantees.md` を書き出し直す。手では直さない
-- commit の前に `python3 .claude/scripts/guarantees.py changed` を実行し、承認に無い既存の約束が出たら user に聞く
+- Before adding, changing or removing a guarantee, put the English sentence and its Japanese translation in the issue's 保証 section and get the user's approval
+- After editing the comments, regenerate `docs/guarantees.md` with `python3 .claude/scripts/guarantees.py list --write`. Do not edit it by hand
+- Before committing, run `python3 .claude/scripts/guarantees.py changed` and ask the user about any existing guarantee it reports that was not approved
