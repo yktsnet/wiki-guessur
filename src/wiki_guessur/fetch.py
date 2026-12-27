@@ -1,4 +1,4 @@
-"""Fetching of the dump. Shards already fetched are skipped (idempotent)."""
+"""Fetch the dump. Shards already fetched are skipped (idempotent)."""
 import sys
 import urllib.request
 from pathlib import Path

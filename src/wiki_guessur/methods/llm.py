@@ -1,10 +1,10 @@
-"""LLM re-judgment layer. Asks the LLM only about cases where the top 2 candidates of the base scorer are a close call.
+"""LLM re-judgment layer. Asks the LLM only about close calls between the base scorer's top 2 candidates.
 
-Because of the limits of the free tier (15 RPM / 500 RPD), it judges not all close calls but 1/10 of
-them, sampled deterministically by seed, and reports the gain in MRR if applied to all targets as an
-estimate (measurement and estimate are distinguished; see "Structure of the comparison" in docs/method.md).
+Because of the free tier's limits (15 RPM / 500 RPD), it judges only 1/10 of the close calls,
+sampled deterministically by seed, and reports the MRR gain from applying it to all of them as an
+estimate (measurement and estimate are kept apart; see "Structure of the comparison" in docs/method.md).
 
-The API key is read from the environment variable GEMINI_API_KEY. It is not written in the repo.
+The API key is read from the GEMINI_API_KEY environment variable. It is not written in the repo.
 """
 import json
 import os
@@ -52,7 +52,7 @@ def _call(model: str, api_key: str, prompt: str, retries: int = 3) -> str:
 
 
 def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
-    """Extract close calls, sample them and judge with the LLM. Returns the measured delta and the overall estimate.
+    """Extract close calls, sample them, and have the LLM judge them. Returns the measured delta and the overall estimate.
 
     scores_fn(query) -> {cid: score}
     """
@@ -114,6 +114,6 @@ def rerank_sample(base_name: str, test, scores_fn, corpus, cfg_llm, seed: int):
         "n_skipped": skipped,
         "llm_picked_answer_rate": round(picked_answer / n, 4) if n else None,
         "mrr_delta_sampled": round(delta / n, 4) if n else None,
-        # Extrapolate the mean delta of the sample to all close calls and convert it to MRR over the whole test set
+        # Extrapolate the sample's mean delta to all close calls, expressed as MRR over the whole test set
         "mrr_gain_est": round((delta / n) * len(close) / len(test), 4) if n else None,
     }

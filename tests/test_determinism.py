@@ -76,7 +76,7 @@ def test_cap_candidates_preserves_order():
     from wiki_guessur.evaluate import cap_candidates
     q = {"title": "t", "answer": "c", "candidates": ["a", "b", "c", "d"]}
     capped = cap_candidates([q], k_cap=3)[0]
-    assert capped["candidates"] == ["a", "b", "c"]  # the position of the answer c is not moved
+    assert capped["candidates"] == ["a", "b", "c"]  # the answer c keeps its position
 
 
 def test_query_rng_is_stable():

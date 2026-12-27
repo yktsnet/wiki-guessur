@@ -1,4 +1,4 @@
-"""Reading of the cirrussearch dump (ES bulk format)."""
+"""Read the cirrussearch dump (ES bulk format)."""
 import bz2
 import json
 import sys
@@ -29,5 +29,5 @@ def iter_docs(dump_dir: Path, progress: bool = True) -> Iterator[dict]:
 
 
 def normalize_title(t: str) -> str:
-    """outgoing_link may be separated by underscores, so align it with the title notation."""
+    """outgoing_link entries may use underscores, so convert them to the title form."""
     return t.replace("_", " ")

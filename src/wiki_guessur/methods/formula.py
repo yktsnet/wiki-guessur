@@ -1,16 +1,16 @@
-"""Formula method. A person decides the coefficients, and they are fixed from then on (no retuning for regenerations).
+"""Formula method. A person sets the coefficients, which then stay fixed (no retuning for regenerated corpora).
 
 The original design had an exact-match penalty and a length correction, but the grid fit on the
-first generation (the train split of seed 0) showed that both corrections lower MRR, so they were
-fixed at coefficient 0. As the diagnostic statistics show, in this corpus the answer text is the one
-that says its own title more, and the character n-gram similarity of the title already contains that
-information, so a correction term is only noise from double counting. As a result, this method is
-the "character n-gram TF-IDF cosine similarity of the title" alone.
+first generation (the train split of seed 0) showed that both lower MRR, so their coefficients were
+fixed at 0. As the diagnostic statistics show, answer texts in this corpus mention their own title
+more often, and the character n-gram similarity of the title already captures that, so a correction
+term only adds noise by counting it twice. The method is therefore just the character n-gram
+TF-IDF cosine similarity of the title.
 """
 from .. import features
 
 W_SIM = 1.0
-W_MENTION = 0.0      # 0 as a result of the fit (both a penalty and a bonus do harm)
+W_MENTION = 0.0      # fitted to 0: both a penalty and a bonus hurt
 W_LEN = 0.0          # same as above
 LEN_PIVOT = 7.6
 

@@ -4,7 +4,7 @@ from . import config
 
 
 def _seeds(spec: str) -> list[int]:
-    """Accept the form "0..9" or "0,3,5"."""
+    """Parse "0..9" or "0,3,5"."""
     if ".." in spec:
         a, b = spec.split("..")
         return list(range(int(a), int(b) + 1))
@@ -17,7 +17,7 @@ def main() -> None:
 
     sub.add_parser("fetch", help="fetch the Wikipedia dump (idempotent)")
 
-    g = sub.add_parser("generate", help="generate a corpus, deterministic by seed")
+    g = sub.add_parser("generate", help="generate a corpus (deterministic per seed)")
     g.add_argument("--seed", type=int, required=True)
 
     METHODS = ["formula", "gbdt", "random", "mention-min", "mention-max"]
@@ -25,7 +25,7 @@ def main() -> None:
     e = sub.add_parser("eval", help="measure MRR for one configuration and one seed")
     e.add_argument("--method", choices=METHODS, required=True)
     e.add_argument("--seed", type=int, required=True)
-    e.add_argument("--k-cap", type=int, help="difficulty knob: upper limit of the number of candidates")
+    e.add_argument("--k-cap", type=int, help="difficulty knob: maximum number of candidates")
     e.add_argument("--llm", action="store_true", help="add the LLM re-judgment layer (needs GEMINI_API_KEY)")
 
     c = sub.add_parser("compare", help="run all configurations and seeds in one go")
@@ -35,7 +35,7 @@ def main() -> None:
     d = sub.add_parser("diagnose", help="diagnostic statistics of a corpus (mention rate, candidate count distribution, random baseline)")
     d.add_argument("--seeds", type=_seeds, required=True)
 
-    w = sub.add_parser("sweep", help="evaluate while sweeping the difficulty knob (candidate count limit)")
+    w = sub.add_parser("sweep", help="sweep the difficulty knob (maximum number of candidates) and evaluate")
     w.add_argument("--seeds", type=_seeds, required=True)
     w.add_argument("--methods", default="formula,gbdt")
     w.add_argument("--caps", type=_seeds, default=[2, 4, 6, 8, 10], help='e.g. "2,4,6,8,10"')
