@@ -23,8 +23,8 @@ def test_call_returns_none_without_candidates(monkeypatch):
 
 
 # Guarantee: rerank_sample counts a case whose judgment is None as skipped.
-# Guarantee: rerank_sample runs to completion on cases whose judgment is None while keeping the ranking of the base scorer.
-# Guarantee: When there are only skipped cases, each estimate of rerank_sample is None.
+# Guarantee: rerank_sample keeps the base scorer's ranking for cases whose judgment is None and runs to completion.
+# Guarantee: When every case is skipped, all of rerank_sample's estimates are None.
 def test_rerank_sample_skips_when_call_returns_none(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "dummy")
     monkeypatch.setattr(llm, "_call", lambda *a, **k: None)

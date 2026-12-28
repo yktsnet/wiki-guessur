@@ -7,8 +7,8 @@ from wiki_guessur import config, evaluate, generate
 from test_determinism import CFG, _write_synthetic_dump
 
 
-# Guarantee: eval returns the same MRR for the same corpus and the same method, no matter how many times it runs.
-# Guarantee: eval returns the same train/test split counts for the same corpus and the same method, no matter how many times it runs.
+# Guarantee: eval always returns the same MRR for the same corpus and method.
+# Guarantee: eval always returns the same train/test split counts for the same corpus and method.
 def test_eval_same_corpus_same_mrr(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(config, "CORPORA_DIR", tmp_path / "corpora")
