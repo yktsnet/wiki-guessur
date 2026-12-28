@@ -7,16 +7,16 @@ Behavior not listed here is not a promise and may change without notice.
 
 | Guarantee | Test |
 |---|---|
-| generate.run generates an identical corpus (queries.jsonl and corpus.jsonl) from the same seed and the same source material, no matter how many times it runs. | `test_same_seed_same_corpus` |
-| generate.run generates different corpora from different seeds (the seed works as the source of variation in the distribution). | `test_different_seed_different_corpus` |
+| generate.run produces an identical corpus (queries.jsonl and corpus.jsonl) every time it runs with the same seed and source material. | `test_same_seed_same_corpus` |
+| generate.run generates different corpora from different seeds, so the seed is what varies the distribution. | `test_different_seed_different_corpus` |
 | When evaluate.cap_candidates cuts the number of candidates down to the cap, it keeps the remaining candidates in their original relative order (it does not move the answer to the front). | `test_cap_candidates_preserves_order` |
 
 ## tests/test_eval_determinism.py
 
 | Guarantee | Test |
 |---|---|
-| eval returns the same MRR for the same corpus and the same method, no matter how many times it runs. | `test_eval_same_corpus_same_mrr` |
-| eval returns the same train/test split counts for the same corpus and the same method, no matter how many times it runs. | `test_eval_same_corpus_same_mrr` |
+| eval always returns the same MRR for the same corpus and method. | `test_eval_same_corpus_same_mrr` |
+| eval always returns the same train/test split counts for the same corpus and method. | `test_eval_same_corpus_same_mrr` |
 
 ## tests/test_llm_fallback.py
 
@@ -24,13 +24,13 @@ Behavior not listed here is not a promise and may change without notice.
 |---|---|
 | When the API response contains no candidates (such as a safety block), _call returns None without raising an exception. | `test_call_returns_none_without_candidates` |
 | rerank_sample counts a case whose judgment is None as skipped. | `test_rerank_sample_skips_when_call_returns_none` |
-| rerank_sample runs to completion on cases whose judgment is None while keeping the ranking of the base scorer. | `test_rerank_sample_skips_when_call_returns_none` |
-| When there are only skipped cases, each estimate of rerank_sample is None. | `test_rerank_sample_skips_when_call_returns_none` |
+| rerank_sample keeps the base scorer's ranking for cases whose judgment is None and runs to completion. | `test_rerank_sample_skips_when_call_returns_none` |
+| When every case is skipped, all of rerank_sample's estimates are None. | `test_rerank_sample_skips_when_call_returns_none` |
 
 ## tests/test_report.py
 
 | Guarantee | Test |
 |---|---|
-| The report aggregation by method and seed (mean and stdev) is consistent with the individual evaluation results. | `test_report_aggregates_results` |
+| The mean and stdev that report computes by method and seed match the individual evaluation results. | `test_report_aggregates_results` |
 | report uses the estimated mrr_est instead of the measured mrr for rows with the LLM layer and without k_cap. | `test_report_aggregates_results` |
 | report aggregates results with k_cap separately into the sweep table. | `test_report_aggregates_results` |

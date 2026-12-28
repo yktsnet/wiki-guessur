@@ -47,14 +47,14 @@ def _generate_and_hash(tmp_path, monkeypatch, run_id):
     return h.hexdigest()
 
 
-# Guarantee: generate.run generates an identical corpus (queries.jsonl and corpus.jsonl) from the same seed and the same source material, no matter how many times it runs.
+# Guarantee: generate.run produces an identical corpus (queries.jsonl and corpus.jsonl) every time it runs with the same seed and source material.
 def test_same_seed_same_corpus(tmp_path, monkeypatch):
     h1 = _generate_and_hash(tmp_path, monkeypatch, "a")
     h2 = _generate_and_hash(tmp_path, monkeypatch, "b")
     assert h1 == h2
 
 
-# Guarantee: generate.run generates different corpora from different seeds (the seed works as the source of variation in the distribution).
+# Guarantee: generate.run generates different corpora from different seeds, so the seed is what varies the distribution.
 def test_different_seed_different_corpus(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     corpora = tmp_path / "corpora"
